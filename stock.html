@@ -34,7 +34,7 @@ th{color:#475467;font-weight:500}th:first-child,td:first-child{text-align:left}.
 @media(max-width:640px){.two{grid-template-columns:1fr}.top .px{font-size:26px}.hm{display:none}}
 </style></head><body>
 <header><button class="fold" type="button" aria-label="收合或展開頂部">收合 ▴</button><h1>台股儀表板</h1><div class="sub" id="sub">個股</div>
-<nav><a href="./">儀表板</a><a href="screener.html">選股器</a><a class="on" href="#">個股</a></nav></header>
+<nav><a href="./">儀表板</a><a href="bollinger.html">布林通道</a><a href="screener.html">選股器</a><a class="on" href="#">個股</a></nav></header>
 <script>(function(){const h=document.querySelector("header"),b=h.querySelector(".fold"),K="tw-header-folded";
 function set(m){h.classList.toggle("min",m);b.textContent=m?"展開 ▾":"收合 ▴";b.setAttribute("aria-expanded",!m);try{localStorage.setItem(K,m?"1":"")}catch(e){}}
 b.onclick=()=>set(!h.classList.contains("min"));set(localStorage.getItem(K)==="1");})();</script>
@@ -47,7 +47,7 @@ const sgn = (v, d = 2, u = "") => v == null ? "—" : (v > 0 ? "+" : "") + fmt(v
 const cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
 const code = (new URLSearchParams(location.search).get("code") || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
 const KEY = "tw-dashboard-watchlist";
-let S, RANGE = innerWidth < 640 ? 60 : 120, CHIP = "sum";
+let S, RANGE = innerWidth < 640 ? 60 : 120, CHIP = "sum", BOLL = localStorage.getItem("tw-boll") !== "0";
 
 if (!code) $("main").innerHTML = '<section class="empty">網址缺少股票代號，例如 stock.html?code=2330</section>';
 else fetch("s/" + code + ".json", {cache: "no-cache"}).then(r => { if (!r.ok) throw 0; return r.json(); })
@@ -80,7 +80,9 @@ function render() {
   </section>
   <section><h2>K 線 <small>日 K・未還原權息</small><span style="flex:1"></span>
     <span class="seg" id="rng"><button data-n="60">3 個月</button><button data-n="120">6 個月</button><button data-n="240">1 年</button></span></h2>
-    <div class="legend"><span><i style="background:#f79009"></i>MA5</span><span><i style="background:#7a5af8"></i>MA20 月線</span><span><i style="background:#1570ef"></i>MA60 季線</span><span><i style="background:#98a2b3"></i>MA240 年線</span></div>
+    <div class="legend"><span><i style="background:#f79009"></i>MA5</span><span><i style="background:#7a5af8"></i>MA20 月線</span><span><i style="background:#1570ef"></i>MA60 季線</span><span><i style="background:#98a2b3"></i>MA240 年線</span>
+      <label style="margin-left:auto;display:flex;gap:4px;align-items:center;color:#344054"><input type="checkbox" id="boll" ${BOLL ? "checked" : ""}>布林通道（20 日、2 倍標準差）</label></div>
+    ${bbStatus()}
     <div class="info" id="kinfo"></div><div id="kc"></div></section>
   <section><h2>三大法人買賣超 <small>單位：張</small><span style="flex:1"></span>
     <span class="seg" id="cs"><button data-k="sum">合計</button><button data-k="1">外資</button><button data-k="2">投信</button><button data-k="3">自營商</button></span></h2>
@@ -91,9 +93,25 @@ function render() {
     籌碼資料從開始收集的日期起逐日累積，最多保留 60 個交易日。只供參考，不是買賣建議。</div></section>`;
   $("wlb").onclick = () => { let w = wl(); if (w.includes(S.code)) w = w.filter(c => c !== S.code); else w.push(S.code);
     localStorage.setItem(KEY, JSON.stringify(w)); render(); };
+  $("boll").onchange = e => { BOLL = e.target.checked; localStorage.setItem("tw-boll", BOLL ? "1" : "0"); drawK(); };
   document.querySelectorAll("#rng button").forEach(b => { b.classList.toggle("on", +b.dataset.n === RANGE); b.onclick = () => { RANGE = +b.dataset.n; render(); }; });
   document.querySelectorAll("#cs button").forEach(b => { b.classList.toggle("on", b.dataset.k === CHIP); b.onclick = () => { CHIP = b.dataset.k; render(); }; });
   drawK(); drawChips(); drawMargin();
+}
+
+function bbStatus() {
+  const b = S.bb, x = S.bbx || [];
+  if (!b && !x.length) return "";
+  const t = [];
+  if (b) {
+    const a = b.a, B = b.b;
+    if (a.touch && a.mid_up3 && a.above60 && a.momentum && a.lower_ok && (a.red || a.shadow || a.engulf) && a.vshrink)
+      t.push(`<span class="tag" style="background:#eff8ff;color:#175cd3">回檔低接訊號：停損 ${fmt(a.stop)}、上軌 ${fmt(a.target)}</span>`);
+    if (B.wrank != null && B.wrank <= 20 && (B.strong || B.stable) && B.expand && (B.vr20 || 0) >= 1.5)
+      t.push(`<span class="tag">突破起漲訊號：量比 ${fmt(B.vr20, 1)}×、停損 ${fmt(B.stop)}</span>`);
+  }
+  x.forEach(w => t.push(`<span class="tag" style="background:#ecfdf3;color:#067647">⚠ ${esc(w)}</span>`));
+  return `<div style="margin:4px 0;display:flex;gap:6px;flex-wrap:wrap">${t.join("") || '<span class="mute" style="font-size:12px">今天沒有布林通道訊號</span>'}</div>`;
 }
 
 function W(el) { return Math.max(300, el.clientWidth || 600); }
@@ -103,16 +121,25 @@ function drawK() {
   if (k.length < 2) { el.innerHTML = '<div class="empty">K 線資料還在補齊中</div>'; return; }
   const C = k.map(b => b[4]);
   const MA = [5, 20, 60, 240].map(n => C.map((_, i) => ma(C, n, i)));
+  const SD = C.map((_, i) => { if (i < 19) return null; const m = MA[1][i]; let v = 0; for (let j = i - 19; j <= i; j++) v += (C[j] - m) ** 2; return Math.sqrt(v / 20); });
+  const BU = C.map((_, i) => SD[i] == null ? null : MA[1][i] + 2 * SD[i]), BL = C.map((_, i) => SD[i] == null ? null : MA[1][i] - 2 * SD[i]);
   const st = Math.max(0, k.length - RANGE), bars = k.slice(st), n = bars.length;
   const w = W(el), h = w < 500 ? 260 : 340, vh = 70, pl = 8, pr = 52, pt = 8;
   const lows = bars.map(b => b[3]), highs = bars.map(b => b[2]);
-  MA.forEach(m => m.slice(st).forEach(v => { if (v != null) { lows.push(v); highs.push(v); } }));
+  (BOLL ? [...MA, BU, BL] : MA).forEach(m => m.slice(st).forEach(v => { if (v != null) { lows.push(v); highs.push(v); } }));
   let lo = Math.min(...lows), hi = Math.max(...highs); const pad = (hi - lo) * .05 || 1; lo -= pad; hi += pad;
   const cw = (w - pl - pr) / n, X = i => pl + cw * i + cw / 2, Y = v => pt + (hi - v) / (hi - lo) * (h - pt - 20);
   const vmax = Math.max(...bars.map(b => b[5])) || 1, VY = v => h + vh - v / vmax * (vh - 6);
   let s = `<svg width="${w}" height="${h + vh + 18}" style="display:block;touch-action:pan-y">`;
   for (let g = 0; g <= 4; g++) { const v = lo + (hi - lo) * g / 4, y = Y(v);
     s += `<line x1="${pl}" x2="${w - pr}" y1="${y}" y2="${y}" stroke="#f2f4f7"/><text x="${w - pr + 4}" y="${y + 4}">${fmt(v, v >= 100 ? 0 : 1)}</text>`; }
+  if (BOLL) {
+    const pu = BU.slice(st).map((v, i) => v == null ? null : [X(i), Y(v)]), pl2 = BL.slice(st).map((v, i) => v == null ? null : [X(i), Y(v)]);
+    const okU = pu.filter(Boolean), okL = pl2.filter(Boolean);
+    if (okU.length > 1) s += `<polygon points="${okU.map(p => p.join(",")).join(" ")} ${okL.reverse().map(p => p.join(",")).join(" ")}" fill="#1570ef" fill-opacity=".06"/>` +
+      `<polyline points="${pu.filter(Boolean).map(p => p.join(",")).join(" ")}" fill="none" stroke="#2e90fa" stroke-dasharray="4 3"/>` +
+      `<polyline points="${pl2.filter(Boolean).map(p => p.join(",")).join(" ")}" fill="none" stroke="#2e90fa" stroke-dasharray="4 3"/>`;
+  }
   const bw = Math.max(1, cw * .7);
   bars.forEach((b, i) => { const up = b[4] >= b[1], c = up ? "#d92d20" : "#079455", x = X(i);
     s += `<line x1="${x}" x2="${x}" y1="${Y(b[2])}" y2="${Y(b[3])}" stroke="${c}"/>`;
@@ -128,7 +155,8 @@ function drawK() {
   el.innerHTML = s + "</svg>";
   const info = i => { const b = bars[i], g = st + i, p = g > 0 ? k[g - 1][4] : null;
     $("kinfo").innerHTML = `${b[0]}　開 ${fmt(b[1])}　高 ${fmt(b[2])}　低 ${fmt(b[3])}　收 <b class="${cls(p == null ? 0 : b[4] - p)}">${fmt(b[4])}</b>` +
-      (p ? `（${sgn((b[4] - p) / p * 100, 2, "%")}）` : "") + `　量 ${fmt(b[5], 0)} 張　MA5 ${fmt(MA[0][g])}　MA20 ${fmt(MA[1][g])}　MA60 ${fmt(MA[2][g])}`; };
+      (p ? `（${sgn((b[4] - p) / p * 100, 2, "%")}）` : "") + `　量 ${fmt(b[5], 0)} 張　MA5 ${fmt(MA[0][g])}　MA20 ${fmt(MA[1][g])}　MA60 ${fmt(MA[2][g])}` +
+      (BOLL ? `　布林上軌 ${fmt(BU[g])}　下軌 ${fmt(BL[g])}` : ""); };
   info(n - 1);
   const svg = el.querySelector("svg"), line = $("kx");
   const mv = e => { const r = svg.getBoundingClientRect(), t = e.touches ? e.touches[0] : e;
