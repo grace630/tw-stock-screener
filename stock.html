@@ -1,0 +1,187 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>個股｜台股儀表板</title>
+<style>
+:root{--up:#d92d20;--down:#079455;--ink:#101828;--mute:#667085;--line:#eaecf0;--bg:#f5f7fa;--accent:#1570ef}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Noto Sans TC","PingFang TC",sans-serif;color:var(--ink);background:var(--bg)}
+header{background:#0b1f3a;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:50;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+header h1{margin:0;font-size:19px}header .sub{font-size:12px;opacity:.75;margin-top:2px}
+header nav{margin-top:8px;display:flex;gap:6px}
+header nav a{color:#fff;font-size:13px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.12);text-decoration:none}
+header nav a.on{background:#fff;color:#0b1f3a;font-weight:600}
+header .fold{position:absolute;right:12px;top:10px;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer}
+header.min{padding:8px 16px}header.min h1{font-size:15px}header.min .sub,header.min nav{display:none}
+main{max-width:1100px;margin:0 auto;padding:12px;display:grid;gap:12px}
+section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+h2{font-size:16px;margin:0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}h2 small{font-weight:400;color:var(--mute);font-size:12px}
+.top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-end}
+.top .nm{font-size:22px;font-weight:700}.top .px{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.kp{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:12px}
+.kp div{background:#f9fafb;border-radius:8px;padding:8px 10px}.kp b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.kp span{font-size:12px;color:var(--mute)}
+.up{color:var(--up)}.down{color:var(--down)}.mute{color:var(--mute)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;background:#fff;padding:4px 10px;font-size:13px;cursor:pointer}
+.seg button.on{background:#0b1f3a;color:#fff}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin:4px 0}.legend i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle}
+.info{font-size:12px;color:#344054;min-height:18px;font-variant-numeric:tabular-nums}
+svg text{font-size:11px;fill:#667085}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{color:#475467;font-weight:500}th:first-child,td:first-child{text-align:left}.scroll{overflow-x:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{border:1px solid #d0d5dd;background:#fff;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer}.btn.on{background:#ecfdf3;border-color:#abefc6;color:#067647}
+.note{font-size:12px;color:var(--mute);margin-top:8px;line-height:1.6}.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:#fef3f2;color:var(--up)}
+.empty{padding:30px;text-align:center;color:var(--mute)}
+@media(max-width:640px){.two{grid-template-columns:1fr}.top .px{font-size:26px}.hm{display:none}}
+</style></head><body>
+<header><button class="fold" type="button" aria-label="收合或展開頂部">收合 ▴</button><h1>台股儀表板</h1><div class="sub" id="sub">個股</div>
+<nav><a href="./">儀表板</a><a href="screener.html">選股器</a><a class="on" href="#">個股</a></nav></header>
+<script>(function(){const h=document.querySelector("header"),b=h.querySelector(".fold"),K="tw-header-folded";
+function set(m){h.classList.toggle("min",m);b.textContent=m?"展開 ▾":"收合 ▴";b.setAttribute("aria-expanded",!m);try{localStorage.setItem(K,m?"1":"")}catch(e){}}
+b.onclick=()=>set(!h.classList.contains("min"));set(localStorage.getItem(K)==="1");})();</script>
+<main id="main"><section class="empty">載入中…</section></main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (v, d = 2) => v == null || isNaN(v) ? "—" : Number(v).toLocaleString("zh-TW", {minimumFractionDigits: d, maximumFractionDigits: d});
+const sgn = (v, d = 2, u = "") => v == null ? "—" : (v > 0 ? "+" : "") + fmt(v, d) + u;
+const cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
+const code = (new URLSearchParams(location.search).get("code") || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+const KEY = "tw-dashboard-watchlist";
+let S, RANGE = innerWidth < 640 ? 60 : 120, CHIP = "sum";
+
+if (!code) $("main").innerHTML = '<section class="empty">網址缺少股票代號，例如 stock.html?code=2330</section>';
+else fetch("s/" + code + ".json", {cache: "no-cache"}).then(r => { if (!r.ok) throw 0; return r.json(); })
+  .then(d => { S = d; render(); })
+  .catch(() => { $("main").innerHTML = `<section class="empty">${esc(code)} 還沒有個股資料（每天更新時會逐批補齊），<a href="./">回儀表板</a></section>`; });
+
+function ma(arr, n, i) { if (i < n - 1) return null; let s = 0; for (let j = i - n + 1; j <= i; j++) s += arr[j]; return s / n; }
+
+function render() {
+  document.title = `${S.code} ${S.name}｜台股儀表板`;
+  $("sub").textContent = `${S.code} ${S.name}・資料更新 ${S.generated}`;
+  const wl = () => { try { return JSON.parse(localStorage.getItem(KEY)) || ["2330", "0050"]; } catch (e) { return []; } };
+  const inWL = wl().includes(S.code);
+  const k = S.k || [], last = k[k.length - 1];
+  const pos = S.ratio == null ? "—" : fmt(S.ratio, 1) + "%";
+  $("main").innerHTML = `
+  <section><div class="top"><div><div class="nm">${esc(S.code)} ${esc(S.name)}</div>
+    <div class="mute" style="font-size:13px">${esc(S.industry || "")}・${S.market === "twse" ? "上市" : "上櫃"}${last ? "・" + last[0] : ""}</div></div>
+    <div class="px ${cls(S.change)}">${fmt(S.close)}</div><div class="${cls(S.change)}" style="font-size:16px;padding-bottom:4px">${sgn(S.change)}（${sgn(S.pct, 2, "%")}）</div>
+    <span style="flex:1"></span><button class="btn ${inWL ? "on" : ""}" id="wlb">${inWL ? "✓ 已在觀察清單" : "＋ 加入觀察清單"}</button></div>
+  <div class="kp">
+    <div><span>成交量</span><b>${fmt(S.lots, 0)} 張</b></div>
+    ${last ? `<div><span>開／高／低</span><b style="font-size:13px;white-space:nowrap">${fmt(last[1], last[1] >= 100 ? 1 : 2)}／${fmt(last[2], last[2] >= 100 ? 1 : 2)}／${fmt(last[3], last[3] >= 100 ? 1 : 2)}</b></div>` : ""}
+    <div><span>本益比</span><b>${fmt(S.pe)}</b></div>
+    <div><span>五年平均本益比</span><b>${fmt(S.avg5)}</b></div>
+    <div><span>本益比位階</span><b>${pos}</b></div>
+    <div><span>5日／10日／月線差幅</span><b>${S.spread == null ? "—" : fmt(S.spread, 2) + "%"}</b></div>
+  </div>
+  ${S.bo && S.bo.brk && S.bo.vr >= 2 && S.bo.body >= 3 ? `<div style="margin-top:10px"><span class="tag">🚀 今天帶量長紅突破：量比 ${fmt(S.bo.vr, 1)}×、實體 ${fmt(S.bo.body, 1)}%、突破前 40 日高 ${fmt(S.bo.hi40)}</span></div>` : ""}
+  </section>
+  <section><h2>K 線 <small>日 K・未還原權息</small><span style="flex:1"></span>
+    <span class="seg" id="rng"><button data-n="60">3 個月</button><button data-n="120">6 個月</button><button data-n="240">1 年</button></span></h2>
+    <div class="legend"><span><i style="background:#f79009"></i>MA5</span><span><i style="background:#7a5af8"></i>MA20 月線</span><span><i style="background:#1570ef"></i>MA60 季線</span><span><i style="background:#98a2b3"></i>MA240 年線</span></div>
+    <div class="info" id="kinfo"></div><div id="kc"></div></section>
+  <section><h2>三大法人買賣超 <small>單位：張</small><span style="flex:1"></span>
+    <span class="seg" id="cs"><button data-k="sum">合計</button><button data-k="1">外資</button><button data-k="2">投信</button><button data-k="3">自營商</button></span></h2>
+    <div class="info" id="cinfo"></div><div id="cc"></div><div class="scroll"><table id="ct"></table></div></section>
+  <section><h2>融資融券 <small>餘額，單位：張</small></h2><div class="two"><div><div class="mute" style="font-size:13px">融資餘額</div><div id="m1"></div></div>
+    <div><div class="mute" style="font-size:13px">融券餘額</div><div id="m2"></div></div></div><div class="scroll"><table id="mt"></table></div>
+    <div class="note">資料來源：證交所、櫃買中心每日公告（三大法人、融資融券）；歷史 K 線第一次從 Yahoo 財經補一年，之後每天接上官方收盤行情。
+    籌碼資料從開始收集的日期起逐日累積，最多保留 60 個交易日。只供參考，不是買賣建議。</div></section>`;
+  $("wlb").onclick = () => { let w = wl(); if (w.includes(S.code)) w = w.filter(c => c !== S.code); else w.push(S.code);
+    localStorage.setItem(KEY, JSON.stringify(w)); render(); };
+  document.querySelectorAll("#rng button").forEach(b => { b.classList.toggle("on", +b.dataset.n === RANGE); b.onclick = () => { RANGE = +b.dataset.n; render(); }; });
+  document.querySelectorAll("#cs button").forEach(b => { b.classList.toggle("on", b.dataset.k === CHIP); b.onclick = () => { CHIP = b.dataset.k; render(); }; });
+  drawK(); drawChips(); drawMargin();
+}
+
+function W(el) { return Math.max(300, el.clientWidth || 600); }
+
+function drawK() {
+  const el = $("kc"), k = S.k || [];
+  if (k.length < 2) { el.innerHTML = '<div class="empty">K 線資料還在補齊中</div>'; return; }
+  const C = k.map(b => b[4]);
+  const MA = [5, 20, 60, 240].map(n => C.map((_, i) => ma(C, n, i)));
+  const st = Math.max(0, k.length - RANGE), bars = k.slice(st), n = bars.length;
+  const w = W(el), h = w < 500 ? 260 : 340, vh = 70, pl = 8, pr = 52, pt = 8;
+  const lows = bars.map(b => b[3]), highs = bars.map(b => b[2]);
+  MA.forEach(m => m.slice(st).forEach(v => { if (v != null) { lows.push(v); highs.push(v); } }));
+  let lo = Math.min(...lows), hi = Math.max(...highs); const pad = (hi - lo) * .05 || 1; lo -= pad; hi += pad;
+  const cw = (w - pl - pr) / n, X = i => pl + cw * i + cw / 2, Y = v => pt + (hi - v) / (hi - lo) * (h - pt - 20);
+  const vmax = Math.max(...bars.map(b => b[5])) || 1, VY = v => h + vh - v / vmax * (vh - 6);
+  let s = `<svg width="${w}" height="${h + vh + 18}" style="display:block;touch-action:pan-y">`;
+  for (let g = 0; g <= 4; g++) { const v = lo + (hi - lo) * g / 4, y = Y(v);
+    s += `<line x1="${pl}" x2="${w - pr}" y1="${y}" y2="${y}" stroke="#f2f4f7"/><text x="${w - pr + 4}" y="${y + 4}">${fmt(v, v >= 100 ? 0 : 1)}</text>`; }
+  const bw = Math.max(1, cw * .7);
+  bars.forEach((b, i) => { const up = b[4] >= b[1], c = up ? "#d92d20" : "#079455", x = X(i);
+    s += `<line x1="${x}" x2="${x}" y1="${Y(b[2])}" y2="${Y(b[3])}" stroke="${c}"/>`;
+    const y1 = Y(Math.max(b[1], b[4])), y2 = Y(Math.min(b[1], b[4]));
+    s += `<rect x="${x - bw / 2}" y="${y1}" width="${bw}" height="${Math.max(1, y2 - y1)}" fill="${up ? "#fff" : c}" stroke="${c}"/>`;
+    s += `<rect x="${x - bw / 2}" y="${VY(b[5])}" width="${bw}" height="${h + vh - VY(b[5])}" fill="${up ? "#fda29b" : "#75e0a7"}"/>`; });
+  ["#f79009", "#7a5af8", "#1570ef", "#98a2b3"].forEach((col, j) => {
+    const pts = MA[j].slice(st).map((v, i) => v == null ? null : `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).filter(Boolean);
+    if (pts.length > 1) s += `<polyline points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="1.3"/>`; });
+  s += `<text x="${pl}" y="${h + 10}">成交量（張）最高 ${fmt(vmax, 0)}</text>`;
+  [0, Math.floor(n / 2), n - 1].forEach((i, j) => s += `<text x="${X(i)}" y="${h + vh + 14}" text-anchor="${["start", "middle", "end"][j]}">${bars[i][0]}</text>`);
+  s += `<line id="kx" x1="0" x2="0" y1="${pt}" y2="${h + vh}" stroke="#98a2b3" stroke-dasharray="3 3" visibility="hidden"/>`;
+  el.innerHTML = s + "</svg>";
+  const info = i => { const b = bars[i], g = st + i, p = g > 0 ? k[g - 1][4] : null;
+    $("kinfo").innerHTML = `${b[0]}　開 ${fmt(b[1])}　高 ${fmt(b[2])}　低 ${fmt(b[3])}　收 <b class="${cls(p == null ? 0 : b[4] - p)}">${fmt(b[4])}</b>` +
+      (p ? `（${sgn((b[4] - p) / p * 100, 2, "%")}）` : "") + `　量 ${fmt(b[5], 0)} 張　MA5 ${fmt(MA[0][g])}　MA20 ${fmt(MA[1][g])}　MA60 ${fmt(MA[2][g])}`; };
+  info(n - 1);
+  const svg = el.querySelector("svg"), line = $("kx");
+  const mv = e => { const r = svg.getBoundingClientRect(), t = e.touches ? e.touches[0] : e;
+    const i = Math.min(n - 1, Math.max(0, Math.floor((t.clientX - r.left - pl) / cw)));
+    line.setAttribute("x1", X(i)); line.setAttribute("x2", X(i)); line.setAttribute("visibility", "visible"); info(i); };
+  svg.addEventListener("mousemove", mv); svg.addEventListener("touchmove", mv, {passive: true});
+  svg.addEventListener("mouseleave", () => { line.setAttribute("visibility", "hidden"); info(n - 1); });
+}
+
+function bars(el, rows, color) {
+  if (!rows.length) { el.innerHTML = '<div class="empty">資料收集中</div>'; return; }
+  const w = W(el), h = 170, pl = 8, pr = 56, n = rows.length;
+  const mx = Math.max(1, ...rows.map(r => Math.abs(r[1]))), mid = h / 2, cw = Math.min(28, (w - pl - pr) / n);
+  let s = `<svg width="${w}" height="${h + 16}" style="display:block"><line x1="${pl}" x2="${w - pr}" y1="${mid}" y2="${mid}" stroke="#d0d5dd"/>`;
+  s += `<text x="${w - pr + 4}" y="12">+${fmt(mx, 0)}</text><text x="${w - pr + 4}" y="${h - 2}">−${fmt(mx, 0)}</text>`;
+  rows.forEach((r, i) => { const v = r[1], y = v >= 0 ? mid - v / mx * (mid - 6) : mid, hh = Math.abs(v) / mx * (mid - 6);
+    s += `<rect x="${pl + cw * i + cw * .15}" y="${y}" width="${Math.max(1, cw * .7)}" height="${Math.max(.5, hh)}" fill="${v >= 0 ? "#d92d20" : "#079455"}"><title>${r[0]} ${sgn(v, 0)} 張</title></rect>`; });
+  s += `<text x="${pl}" y="${h + 12}">${rows[0][0]}</text><text x="${pl + cw * n}" y="${h + 12}" text-anchor="end">${n > 1 ? rows[n - 1][0] : ""}</text>`;
+  el.innerHTML = s + "</svg>";
+}
+
+function drawChips() {
+  const inst = S.inst || [];
+  const val = r => CHIP === "sum" ? r[1] + r[2] + r[3] : r[+CHIP];
+  bars($("cc"), inst.map(r => [r[0], val(r)]));
+  const sum = (n, j) => inst.slice(-n).reduce((a, r) => a + (j === "sum" ? r[1] + r[2] + r[3] : r[j]), 0);
+  if (inst.length) $("cinfo").innerHTML = [5, 20].filter(n => inst.length >= Math.min(n, 5)).map(n =>
+    `近 ${Math.min(n, inst.length)} 日：外資 <b class="${cls(sum(n, 1))}">${sgn(sum(n, 1), 0)}</b>　投信 <b class="${cls(sum(n, 2))}">${sgn(sum(n, 2), 0)}</b>　自營商 <b class="${cls(sum(n, 3))}">${sgn(sum(n, 3), 0)}</b>　合計 <b class="${cls(sum(n, "sum"))}">${sgn(sum(n, "sum"), 0)}</b>`).join("<br>");
+  const last = inst.slice(-10).reverse();
+  $("ct").innerHTML = last.length ? "<tr><th>日期</th><th>外資</th><th>投信</th><th>自營商</th><th>合計</th></tr>" +
+    last.map(r => { const t = r[1] + r[2] + r[3]; return `<tr><td>${r[0]}</td>` + [r[1], r[2], r[3], t].map(v => `<td class="${cls(v)}">${sgn(v, 0)}</td>`).join("") + "</tr>"; }).join("") : "";
+}
+
+function line(el, rows, color) {
+  if (rows.length < 2) { el.innerHTML = '<div class="empty">資料收集中</div>'; return; }
+  const w = W(el), h = 140, pl = 6, pr = 56, n = rows.length, vs = rows.map(r => r[1]);
+  let lo = Math.min(...vs), hi = Math.max(...vs); if (hi === lo) { hi += 1; lo -= 1; }
+  const X = i => pl + (w - pl - pr) * i / (n - 1), Y = v => 8 + (hi - v) / (hi - lo) * (h - 16);
+  let s = `<svg width="${w}" height="${h + 16}" style="display:block"><text x="${w - pr + 4}" y="12">${fmt(hi, 0)}</text><text x="${w - pr + 4}" y="${h}">${fmt(lo, 0)}</text>`;
+  s += `<polyline points="${rows.map((r, i) => X(i).toFixed(1) + "," + Y(r[1]).toFixed(1)).join(" ")}" fill="none" stroke="${color}" stroke-width="2"/>`;
+  s += `<text x="${pl}" y="${h + 14}">${rows[0][0]}</text><text x="${w - pr}" y="${h + 14}" text-anchor="end">${rows[n - 1][0]}</text>`;
+  el.innerHTML = s + "</svg>";
+}
+
+function drawMargin() {
+  const mg = S.mg || [];
+  line($("m1"), mg.map(r => [r[0], r[1]]), "#d92d20"); line($("m2"), mg.map(r => [r[0], r[2]]), "#079455");
+  const rows = mg.slice(-10).reverse();
+  $("mt").innerHTML = rows.length ? "<tr><th>日期</th><th>融資餘額</th><th>增減</th><th>融券餘額</th><th>增減</th><th class='hm'>券資比</th></tr>" +
+    rows.map((r, i) => { const p = mg[mg.length - 1 - i - 1];
+      const d1 = p ? r[1] - p[1] : null, d2 = p ? r[2] - p[2] : null;
+      return `<tr><td>${r[0]}</td><td>${fmt(r[1], 0)}</td><td class="${cls(d1)}">${sgn(d1, 0)}</td><td>${fmt(r[2], 0)}</td><td class="${cls(d2)}">${sgn(d2, 0)}</td>
+        <td class="hm">${r[1] ? fmt(r[2] / r[1] * 100, 1) + "%" : "—"}</td></tr>`; }).join("") : "";
+}
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => S && (drawK(), drawChips(), drawMargin()), 150); });
+</script></body></html>
