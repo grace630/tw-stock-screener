@@ -32,10 +32,10 @@ th{color:#475467;font-weight:500}th:first-child,td:first-child{text-align:left}.
 .note{font-size:12px;color:var(--mute);margin-top:8px;line-height:1.6}.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:#fef3f2;color:var(--up)}
 .empty{padding:30px;text-align:center;color:var(--mute)}
 @media(max-width:640px){.two{grid-template-columns:1fr}.top .px{font-size:26px}.hm{display:none}}
-th,table th[style]{text-align:left!important}
+th,td,table th[style],table td[style]{text-align:left!important}
 </style></head><body>
 <header><button class="fold" type="button" aria-label="收合或展開頂部">收合 ▴</button><h1>台股儀表板</h1><div class="sub" id="sub">個股</div>
-<nav><a href="./">儀表板</a><a href="bollinger.html">布林通道</a><a href="screener.html">選股器</a><a class="on" href="#">個股</a></nav></header>
+<nav><a href="./">儀表板</a><a href="ma.html">均線糾結</a><a href="bollinger.html">布林通道</a><a href="screener.html">選股器</a><a class="on" href="#">個股</a></nav></header>
 <script>(function(){const h=document.querySelector("header"),b=h.querySelector(".fold"),K="tw-header-folded";
 function set(m){h.classList.toggle("min",m);b.textContent=m?"展開 ▾":"收合 ▴";b.setAttribute("aria-expanded",!m);try{localStorage.setItem(K,m?"1":"")}catch(e){}}
 b.onclick=()=>set(!h.classList.contains("min"));set(localStorage.getItem(K)==="1");})();</script>
@@ -107,7 +107,7 @@ function bbStatus() {
   if (b) {
     const a = b.a, B = b.b;
     if (a.touch && a.mid_up3 && a.above60 && a.momentum && a.lower_ok && (a.red || a.shadow || a.engulf) && a.vshrink)
-      t.push(`<span class="tag" style="background:#eff8ff;color:#175cd3">回檔低接訊號：停損 ${fmt(a.stop)}、上軌 ${fmt(a.target)}</span>`);
+      t.push(`<span class="tag" style="background:#eff8ff;color:#175cd3">回檔低接訊號：停損參考 ${fmt(a.stop)}（買進價 −10%）、最多持有 20 個交易日</span>`);
     if (B.wrank != null && B.wrank <= 20 && (B.strong || B.stable) && B.expand && (B.vr20 || 0) >= 1.5)
       t.push(`<span class="tag">突破起漲訊號：量比 ${fmt(B.vr20, 1)}×、停損 ${fmt(B.stop)}</span>`);
   }
