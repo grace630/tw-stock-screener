@@ -1,10 +1,13 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>選股器 2026-12-21 21:15</title>
+<title>選股器 2026-12-21 22:23</title>
 <style>
 body{font-family:system-ui,"Noto Sans TC","PingFang TC",sans-serif;margin:0;color:#101828}
 main{padding:12px 16px}
 header{background:#0b1f3a;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:50;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+header{position:sticky}header .fold{position:absolute;right:12px;top:10px;background:rgba(255,255,255,.14);color:#fff;border:0;
+  border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer}
+header.min{padding:8px 16px}header.min h1{font-size:15px}header.min .sub,header.min nav{display:none}
 header h1{margin:0;font-size:19px}header .sub{font-size:12px;opacity:.75;margin-top:2px}
 header nav{margin-top:8px;display:flex;gap:6px}
 header nav a{color:#fff;font-size:13px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.12);text-decoration:none}
@@ -25,9 +28,12 @@ th:nth-child(-n+3),td:nth-child(-n+3){text-align:left}tr:hover td{background:#f5
 @media (max-width:600px){main{padding:10px}.filters{grid-template-columns:1fr 1fr;padding:8px}.filters input{font-size:16px}
   td:nth-child(3),th:nth-child(3){max-width:6em;overflow:hidden;text-overflow:ellipsis}}
 </style></head><body>
-<header><h1>台股儀表板</h1><div class="sub">選股器・產生於 2026-12-21 21:15・價格 2026-12-21</div>
-<nav><a href="./">儀表板</a><a class="on" href="screener.html">選股器</a></nav></header><main>
-<div class="muted">產生於 2026-12-21 21:15・全市場 1989 檔普通股・月營收 2026-11・價格 2026-12-21。
+<header><button class="fold" type="button" aria-label="收合或展開頂部">收合 ▴</button><h1>台股儀表板</h1><div class="sub">選股器・產生於 2026-12-21 22:23・價格 2026-12-21</div>
+<nav><a href="./">儀表板</a><a class="on" href="screener.html">選股器</a></nav></header>
+<script>(function(){const h=document.querySelector("header"),b=h.querySelector(".fold"),K="tw-header-folded";
+function set(m){h.classList.toggle("min",m);b.textContent=m?"展開 ▾":"收合 ▴";b.setAttribute("aria-expanded",!m);try{localStorage.setItem(K,m?"1":"")}catch(e){}}
+b.onclick=()=>set(!h.classList.contains("min"));set(localStorage.getItem(K)==="1");})();</script><main>
+<div class="muted">產生於 2026-12-21 22:23・全市場 1989 檔普通股・月營收 2026-11・價格 2026-12-21。
 可直接改條件、點表頭排序，不用重跑。本頁只含官方全市場資料（本益比、殖利率、月營收等），不含歷史財報條件。只篩數字，不代表任何買賣建議。</div>
 <details id="fbox" open><summary>篩選條件</summary><div class="filters" id="filters"></div></details>
 <div style="margin:4px 0 8px">符合：<span id="count"></span> 檔
