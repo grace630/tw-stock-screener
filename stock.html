@@ -33,6 +33,13 @@ th{color:#475467;font-weight:500}th:first-child,td:first-child{text-align:left}.
 .empty{padding:30px;text-align:center;color:var(--mute)}
 @media(max-width:640px){.two{grid-template-columns:1fr}.top .px{font-size:26px}.hm{display:none}}
 th,td,table th[style],table td[style]{text-align:left!important}
+.verdict{border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.7;margin-bottom:10px}
+.v-warn{background:#fffaeb;border:1px solid #fedf89;color:#93370d}.v-buy{background:#eff8ff;border:1px solid #b2ddff;color:#175cd3}
+.v-bear{background:#ecfdf3;border:1px solid #abefc6;color:#067647}.v-wait{background:#f9fafb;border:1px solid var(--line);color:#344054}
+.kp div.hl{background:#eff8ff}.kp div.st{background:#ecfdf3}.kp div.tp{background:#fef3f2}.kp small{display:block;font-size:11px;color:var(--mute);line-height:1.4;margin-top:2px}
+.an{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:10px;margin-top:12px}
+.an>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.an h3{font-size:14px;margin:0 0 6px}
+.an ul{margin:0;padding-left:18px;font-size:13px;line-height:1.75}
 </style></head><body>
 <header><button class="fold" type="button" aria-label="收合或展開頂部">收合 ▴</button><h1>台股儀表板</h1><div class="sub" id="sub">個股</div>
 <nav><a href="./">儀表板</a><a href="ma.html">均線糾結</a><a href="bollinger.html">布林通道</a><a href="screener.html">選股器</a><a class="on" href="#">個股</a></nav></header>
@@ -79,6 +86,7 @@ function render() {
   </div>
   ${S.bo && S.bo.brk && S.bo.vr >= 2 && S.bo.body >= 3 ? `<div style="margin-top:10px"><span class="tag">🚀 今天帶量長紅突破：量比 ${fmt(S.bo.vr, 1)}×、實體 ${fmt(S.bo.body, 1)}%、突破前 40 日高 ${fmt(S.bo.hi40)}</span></div>` : ""}
   </section>
+  ${plan()}
   <section><h2>K 線 <small>日 K・未還原權息</small><span style="flex:1"></span>
     <span class="seg" id="rng"><button data-n="60">3 個月</button><button data-n="120">6 個月</button><button data-n="240">1 年</button></span></h2>
     <div class="legend"><span><i style="background:#f79009"></i>MA5</span><span><i style="background:#7a5af8"></i>MA20 月線</span><span><i style="background:#1570ef"></i>MA60 季線</span><span><i style="background:#98a2b3"></i>MA240 年線</span>
@@ -99,6 +107,120 @@ function render() {
   document.querySelectorAll("#cs button").forEach(b => { b.classList.toggle("on", b.dataset.k === CHIP); b.onclick = () => { CHIP = b.dataset.k; render(); }; });
   drawK(); drawChips(); drawMargin();
 }
+
+// ---------------------------------------------------------------- 操作建議（依布林通道規則與回測結果自動計算）
+function plan() {
+  const k = S.k || [], t = k.length - 1;
+  if (k.length < 81) return `<section><h2>操作建議</h2><div class="mute" style="font-size:13px">日 K 不足 81 天，無法計算。</div></section>`;
+  const O = k.map(b => b[1]), H = k.map(b => b[2]), L = k.map(b => b[3]), C = k.map(b => b[4]), V = k.map(b => b[5]);
+  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const sma = (n, i = t) => i < n - 1 ? null : avg(C.slice(i - n + 1, i + 1));
+  const band = i => { const m = sma(20, i), sd = Math.sqrt(avg(C.slice(i - 19, i + 1).map(c => (c - m) ** 2))); return [m, m + 2 * sd, m - 2 * sd]; };
+  const [mid, up, lo] = band(t), mid3 = band(t - 3)[0];
+  const m5 = sma(5), m10 = sma(10), m60 = sma(60), m240 = sma(240);
+  const c = C[t], pct = (c / C[t - 1] - 1) * 100, ret = n => (c / C[t - n] - 1) * 100;
+  const dev = (c - mid) / mid * 100, pB = (c - lo) / (up - lo) * 100;
+  const wid = i => { const [m, u, l] = band(i); return (u - l) / m * 100; };
+  const w60 = Array.from({length: 60}, (_, j) => wid(t - 60 + j)), wNow = wid(t), wRank = w60.filter(w => w <= wNow).length / 60 * 100;
+  const hi250 = Math.max(...H.slice(-250)), v20 = avg(V.slice(t - 20, t)), vr = v20 ? V[t] / v20 : null;
+  const base = (a => { a = a.slice().sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; })(V.slice(Math.max(0, t - 80), t - 20));
+  let upDays = 0; while (upDays < t && C[t - upDays] > C[t - upDays - 1]) upDays++;
+  let gap = null;
+  for (let i = t; i > t - 20; i--) if (L[i] > H[i - 1] && Math.min(...L.slice(i, t + 1)) > H[i - 1]) { gap = {lo: H[i - 1], hi: L[i], d: k[i][0]}; break; }
+  const low5 = Math.min(...C.slice(t - 4, t + 1)), mid5 = (C.slice(t - 14, t + 1).reduce((x, y) => x + y, 0) + 5 * c) / 20;
+  const trendUp = mid > mid3 && mid > m60, bear = c < m60 && mid < mid3;
+  const limit = pct >= 9.5, over = c >= up * 0.995 || dev >= 12 || (limit && ret(5) >= 12);
+  const b = S.bb, a = b && b.a, B = b && b.b;
+  const aSig = a && a.touch && a.mid_up3 && a.above60 && a.momentum && a.lower_ok && (a.red || a.shadow || a.engulf) && a.vshrink;
+  const bSig = B && B.wrank != null && B.wrank <= 20 && (B.strong || B.stable) && B.expand && (B.vr20 || 0) >= 1.5;
+  const boSig = S.bo && S.bo.vr >= 2 && S.bo.body >= 3;
+  const mk = S.mkt ? (S.mkt.ok ? "加權指數站上月線" : "加權指數在月線之下") : null;
+
+  // ---- 結論
+  let cls = "v-wait", head, why;
+  if (over) { cls = "v-warn"; head = "急漲乖離：不追價，等回檔";
+    why = `收盤離中軌（月線）${sgn(dev, 1, "%")}${c >= up * 0.995 ? "，貼著或超過上軌" : ""}${limit ? "，今天漲停" : ""}。` +
+      `回測顯示「突破後追價」沒有比隨便買好；等它量縮回到中軌附近、出現止跌 K 再考慮。`; }
+  else if (aSig) { cls = "v-buy"; head = "回檔低接訊號：符合進場條件";
+    why = `今天回測上升中的中軌並站回，量縮、出現止跌 K。依回測規則：明天開盤買進，停損買進價 −10%，最多持有 20 個交易日。` +
+      (S.mkt && !S.mkt.ok ? "<b>但今天加權指數在月線之下，回測顯示這時進場結果較差，建議等大盤站回月線。</b>" : ""); }
+  else if (bSig || boSig) { head = "突破起漲：訊號出現，但建議等回檔";
+    why = "今天帶量突破。回測中「突破起漲」整體沒有比隨便買好（假突破多），較穩的做法是等回測中軌不破再進；要追價請小量並嚴守突破 K 一半的停損。"; }
+  else if (c < lo) { cls = "v-bear"; head = "跌破下軌：短線急跌，先觀望";
+    why = "收盤在布林下軌之下，跌勢比平常急。空頭時常沿著下軌一路走低；等收盤站回下軌、出現止跌 K，或回到多頭再談低接。"; }
+  else if (bear) { cls = "v-bear"; head = "空頭：觀望";
+    why = "收盤在季線之下且中軌下彎，回檔低接規則不適用；等中軌重新上揚、站回季線再看。"; }
+  else if (trendUp && c >= mid && c <= mid * 1.03) { cls = "v-buy"; head = "接近中軌：等止跌 K 確認";
+    why = "多頭中回到中軌附近，還差止跌 K／量縮等條件；條件成立的當天會出現在布林通道「回檔低接型」清單。"; }
+  else { head = trendUp ? "多頭整理：等回到中軌" : "盤整：沒有明確訊號"; why = "目前不在進場位置，放進觀察清單等訊號。"; }
+
+  // ---- 價位
+  const entry = aSig ? c : (bear ? null : mid * 1.015), stop = entry ? entry * 0.9 : null;
+  let t1 = up > (entry || c) * 1.01 ? up : null; const t2 = hi250 > (t1 || entry || c) * 1.01 ? hi250 : null;
+  if (!t1 && entry) t1 = entry * 1.1;
+  const rr = entry && t1 ? (t1 - entry) / (entry - stop) : null;
+  const card = (cl, label, val, note) => `<div class="${cl}"><span>${label}</span><b>${val}</b><small>${note}</small></div>`;
+  const prices = `<div class="kp">
+    ${card("hl", aSig ? "進場價（明天開盤）" : "建議進場價（回檔低接）", entry ? (aSig ? "≈ " + fmt(c) : fmt(mid) + "～" + fmt(entry)) : "—",
+      entry ? (aSig ? "以今天收盤估，實際用明天開盤價" : `中軌～中軌 +1.5%；股價持平的話 5 天後中軌約 ${fmt(mid5)}，需同時量縮＋止跌 K`) : "空頭不建議低接")}
+    ${card("st", "停損價", stop ? fmt(stop) : "—", stop ? "進場價 −10%（回測預設），盤中跌破就賣" : "")}
+    ${card("tp", "獲利出場一", t1 ? fmt(t1) : "—", t1 === up ? "布林上軌（會隨時間移動）：先賣一半" : "進場價 +10%")}
+    ${card("tp", "獲利出場二", t2 ? fmt(t2) : "—", t2 ? "近一年最高價（前高壓力）" : "已在近一年高點附近，用移動停利")}
+    ${card("", "報酬風險比", rr ? fmt(rr, 1) + " : 1" : "—", "（出場一 − 進場）÷（進場 − 停損）；≥ 1.5 較划算")}
+    ${card("", "已持有者防守價", fmt(Math.max(L[t], m5)), `跌破今天低點 ${fmt(L[t])} 或收盤破 5 日線 ${fmt(m5)} 先減碼；收盤破中軌 ${fmt(mid)} 出場`)}
+  </div>
+  <div class="note"><b>出場順序</b>：碰到出場一先賣一半 → 剩下的用移動停利（收盤跌破前一天低點或 5 日線就賣）→ 最多持有 20 個交易日。
+  回測發現「碰上軌就全部賣」和「跌破中軌就賣」都太早下車、報酬比較差，所以只先賣一半。進場前一定要先決定停損，並嚴格執行。</div>`;
+
+  // ---- 支撐壓力
+  const lv = [["布林上軌", up], ["近一年最高", hi250], ["5 日線", m5], ["近 5 日最低收盤", low5], ["布林中軌（月線）", mid], ["季線", m60], ["布林下軌", lo]];
+  if (gap) lv.push([`未回補缺口上緣（${gap.d.slice(5)}）`, gap.hi], [`未回補缺口下緣`, gap.lo]);
+  if (m240) lv.push(["年線", m240]);
+  const lvRows = lv.filter(x => x[1]).sort((x, y) => y[1] - x[1]).map(([n, v]) =>
+    `<tr><td>${n}</td><td><b>${fmt(v)}</b></td><td class="${cls_(v - c)}">${sgn((v / c - 1) * 100, 1, "%")}</td></tr>`).join("");
+
+  // ---- 各項分析
+  const I = S.inst || [], sumI = (n, j) => I.slice(-n).reduce((x, r) => x + (j == null ? r[1] + r[2] + r[3] : r[j]), 0);
+  let fStreak = 0; for (let i = I.length - 1; i >= 0 && Math.sign(I[i][1]) === Math.sign(I[I.length - 1][1]) && I[i][1] !== 0; i--) fStreak++;
+  const M = S.mg || [], mg5 = M.length > 5 && M[M.length - 6][1] ? (M[M.length - 1][1] / M[M.length - 6][1] - 1) * 100 : null;
+  const align = m5 > m10 && m10 > mid && mid > m60 ? "多頭排列（5 > 10 > 20 > 60 日線）" : m5 < m10 && m10 < mid && mid < m60 ? "空頭排列（5 < 10 < 20 < 60 日線）" : "均線交錯（整理中）";
+  const pos = c > up ? "在上軌之上" : c >= mid ? "在中軌～上軌之間" : c >= lo ? "在下軌～中軌之間" : "跌破下軌";
+  const tech = [`收盤 ${fmt(c)} ${pos}（%B ${fmt(pB, 0)}%：0% ＝ 下軌、100% ＝ 上軌）`,
+    `離中軌（月線 ${fmt(mid)}）${sgn(dev, 1, "%")}；離 5 日線 ${sgn((c / m5 - 1) * 100, 1, "%")}`,
+    `中軌${mid > mid3 ? "上揚" : "下彎"}；${align}${m240 ? (c > m240 ? "；在年線之上" : "；在年線之下") : ""}`,
+    `通道寬度 ${fmt(wNow, 1)}%（近 60 日第 ${fmt(wRank, 0)} 百分位，${wRank <= 20 ? "縮口" : wRank >= 80 ? "張口，波動大" : "一般"}）`,
+    `近 5 日 ${sgn(ret(5), 1, "%")}、近 20 日 ${sgn(ret(20), 1, "%")}；連漲 ${upDays} 天；距近一年高點 ${fmt(hi250)} ${sgn((c / hi250 - 1) * 100, 1, "%")}`];
+  const vol = [`今天 ${fmt(V[t], 0)} 張，是前 20 日均量 ${fmt(v20, 0)} 張的 ${fmt(vr, 1)} 倍`,
+    `平常量（20～80 天前的中位數）約 ${fmt(base, 0)} 張${base < 200 ? "：股性冷、籌碼集中，題材退燒時容易急跌或賣不掉" : ""}`,
+    `近 5 日均量 ${fmt(avg(V.slice(t - 4, t + 1)), 0)} 張；${V[t] < avg(V.slice(t - 19, t + 1)) ? "量縮（低於 20 日均量）" : "量增（高於 20 日均量）"}`];
+  const chip = I.length ? [`今天三大法人 ${sgn(sumI(1), 0)} 張（外資 ${sgn(I[I.length - 1][1], 0)}、投信 ${sgn(I[I.length - 1][2], 0)}、自營 ${sgn(I[I.length - 1][3], 0)}）`,
+    `近 5 日合計 ${sgn(sumI(5), 0)} 張（外資 ${sgn(sumI(5, 1), 0)}、投信 ${sgn(sumI(5, 2), 0)}）；近 20 日 ${sgn(sumI(20), 0)} 張`,
+    fStreak > 1 ? `外資連續 ${fStreak} 天${I[I.length - 1][1] > 0 ? "買超" : "賣超"}` : "外資買賣方向不連續",
+    mg5 == null ? "融資資料不足" : `融資餘額 ${fmt(M[M.length - 1][1], 0)} 張，5 日 ${sgn(mg5, 1, "%")}${mg5 > 20 ? "（散戶追價增加）" : ""}`] : ["籌碼資料還在累積中"];
+  const val = S.pe ? [`本益比 ${fmt(S.pe)}，近五年平均 ${fmt(S.avg5)}${S.med5 ? "、中位數 " + fmt(S.med5) : ""}`,
+    S.ratio != null ? `本益比位階 ${fmt(S.ratio, 0)}%：${S.ratio < 80 ? "明顯低於歷史平均" : S.ratio < 100 ? "略低於歷史平均" : S.ratio < 120 ? "略高於歷史平均" : "明顯高於歷史平均"}` : "五年歷史不足，無法算位階",
+    "本站沒有收錄月營收與財報，基本面請另外查證"] : ["沒有本益比（虧損或資料缺漏）", "本站沒有收錄月營收與財報，基本面請另外查證"];
+  const risk = [];
+  if (limit) risk.push("今天漲停：隔天常見開高走低或量縮整理，追價風險高");
+  if (ret(6) >= 25) risk.push(`近 6 個交易日漲 ${fmt(ret(6), 1)}%：短期漲幅大，可能被列為注意股，再漲有機會被處置（分盤交易、流動性變差）。此為粗略提醒，非交易所實際公式`);
+  if (vr >= 3) risk.push(`爆量（${fmt(vr, 1)} 倍）：要留意是否為主力出貨`);
+  if (I.length && sumI(5) < 0 && ret(5) > 5) risk.push("近 5 日法人賣超、股價卻上漲：漲勢不是法人推動");
+  if (mg5 > 20) risk.push(`融資 5 日增加 ${fmt(mg5, 0)}%：籌碼變亂`);
+  if (base < 200) risk.push("平常成交量小，大單進出就會劇烈波動");
+  if (c < m60) risk.push("收盤在季線之下");
+  (S.bbx || []).forEach(x => risk.push("布林出場警示：" + x));
+  if (mk) risk.push(mk + (S.mkt.ok ? "（有利於低接）" : "：回測顯示這時進場結果較差"));
+  const box = (h, a) => `<div><h3>${h}</h3><ul>${a.map(x => `<li>${x}</li>`).join("")}</ul></div>`;
+
+  return `<section><h2>操作建議 <small>依布林通道規則與回測自動計算・${esc(k[t][0])} 收盤後</small></h2>
+    <div class="verdict ${cls}"><b>${head}</b><br>${why}</div>
+    ${prices}
+    <div class="an">${box("技術面（布林通道、均線）", tech)}${box("量能", vol)}${box("籌碼", chip)}${box("本益比", val)}${box("風險提示", risk.length ? risk : ["沒有特別的風險訊號"])}
+      <div><h3>支撐與壓力</h3><div class="scroll"><table><tr><th>價位（上方＝壓力、下方＝支撐）</th><th>價格</th><th>距收盤</th></tr>${lvRows}</table></div></div></div>
+    <div class="note">這些價位是用固定規則從日 K、布林通道與籌碼資料算出來的，不是投資建議。「建議進場價」要搭配量縮與止跌 K 確認；跳空開低時實際成交價可能比停損價更差。
+    回測期間只有約 20 個月，勝率約三成五，靠的是賺的時候賺比較多，所以停損一定要執行。</div></section>`;
+}
+const cls_ = v => v > 0 ? "up" : v < 0 ? "down" : "";
 
 function bbStatus() {
   const b = S.bb, x = S.bbx || [];
