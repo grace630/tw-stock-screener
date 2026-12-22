@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>個股｜台股儀表板</title>
+<title>個股｜SYLee的台股儀表板</title>
 <style>
 :root{--up:#d92d20;--down:#079455;--ink:#101828;--mute:#667085;--line:#eaecf0;--bg:#f5f7fa;--accent:#1570ef}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,"Noto Sans TC","PingFang TC",sans-serif;color:var(--ink);background:var(--bg)}
@@ -44,7 +44,7 @@ header nav,.tabs{display:flex;flex-wrap:nowrap!important;overflow-x:auto;scrollb
 th{cursor:pointer;user-select:none;-webkit-user-select:none}th:hover{color:#1570ef}
 th.sa::after{content:" ▲";font-size:10px}th.sd::after{content:" ▼";font-size:10px}
 </style></head><body>
-<header><button class="fold" type="button" aria-label="收合或展開頂部">收合 ▴</button><h1>台股儀表板</h1><div class="sub" id="sub">個股</div>
+<header><button class="fold" type="button" aria-label="收合或展開頂部">收合 ▴</button><h1>SYLee的台股儀表板</h1><div class="sub" id="sub">個股</div>
 <nav><a href="./">儀表板</a><a href="ma.html">均線糾結</a><a href="bollinger.html">布林通道</a><a href="advice.html">操作建議</a><a href="highs.html">創一年新高</a><a href="screener.html">選股器</a><a class="on" href="#">個股</a></nav></header>
 <script>(function(){const h=document.querySelector("header"),b=h.querySelector(".fold"),K="tw-header-folded";
 function set(m){h.classList.toggle("min",m);b.textContent=m?"展開 ▾":"收合 ▴";b.setAttribute("aria-expanded",!m);try{localStorage.setItem(K,m?"1":"")}catch(e){}}
@@ -102,7 +102,7 @@ else fetch("s/" + code + ".json", {cache: "no-cache"}).then(r => { if (!r.ok) th
 function ma(arr, n, i) { if (i < n - 1) return null; let s = 0; for (let j = i - n + 1; j <= i; j++) s += arr[j]; return s / n; }
 
 function render() {
-  document.title = `${S.code} ${S.name}｜台股儀表板`;
+  document.title = `${S.code} ${S.name}｜SYLee的台股儀表板`;
   $("sub").textContent = `${S.code} ${S.name}・資料更新 ${S.generated}`;
   const wl = () => { try { return JSON.parse(localStorage.getItem(KEY)) || ["2330", "0050"]; } catch (e) { return []; } };
   const inWL = wl().includes(S.code);
