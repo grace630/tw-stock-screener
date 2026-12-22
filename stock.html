@@ -40,6 +40,7 @@ th,td,table th[style],table td[style]{text-align:left!important}
 .an{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:10px;margin-top:12px}
 .an>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.an h3{font-size:14px;margin:0 0 6px}
 .an ul{margin:0;padding-left:18px;font-size:13px;line-height:1.75}
+header nav,.tabs{display:flex;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:thin;-webkit-overflow-scrolling:touch;padding-bottom:4px}header nav a,.tabs button{flex:0 0 auto;white-space:nowrap}header nav::-webkit-scrollbar,.tabs::-webkit-scrollbar{height:4px}header nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.35);border-radius:2px}.tabs::-webkit-scrollbar-thumb{background:#d0d5dd;border-radius:2px}
 th{cursor:pointer;user-select:none;-webkit-user-select:none}th:hover{color:#1570ef}
 th.sa::after{content:" ▲";font-size:10px}th.sd::after{content:" ▼";font-size:10px}
 </style></head><body>
@@ -50,6 +51,40 @@ function set(m){h.classList.toggle("min",m);b.textContent=m?"展開 ▾":"收合
 b.onclick=()=>set(!h.classList.contains("min"));set(localStorage.getItem(K)==="1");})();</script>
 <main id="main"><section class="empty">載入中…</section></main>
 <script>
+
+let ZP_M = null;
+function zoomPan(el, V) {
+  let g = null, raf = 0;
+  const draw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; V.draw(); }); };
+  const frac = cx => { const [x0, pw] = V.plot(); return Math.min(1, Math.max(0, (cx - x0) / pw)); };
+  const clampOff = (R, off) => { const n = V.n(); return Math.max(0, Math.min(Math.max(0, n - Math.min(R, n)), off)); };
+  const zoom = (f, b, R) => { R = Math.max(V.minR || 20, Math.min(V.maxR(), R)); const a = b.st + f * b.r;
+    V.set(R, clampOff(R, V.n() - (a - f * R + R))); draw(); };
+  const pan = (b, dx) => { const pw = V.plot()[1]; V.set(b.R, clampOff(b.R, b.off + dx / pw * b.r)); draw(); };
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  // 重畫會換掉裡面的 SVG；事件一律交給外框，手勢才不會因為元素被換掉而中斷
+  if (!zoomPan.css) { zoomPan.css = 1; const st = document.createElement("style"); st.textContent = ".zp *{pointer-events:none}"; document.head.appendChild(st); }
+  el.classList.add("zp"); el.style.touchAction = "pan-y"; el.style.cursor = "grab"; el.style.userSelect = "none";
+  el.addEventListener("touchstart", e => { const t = e.touches;
+    g = t.length >= 2 ? {pinch: 1, d: dist(t), f: frac((t[0].clientX + t[1].clientX) / 2), b: V.state()}
+      : {x: t[0].clientX, y: t[0].clientY, b: V.state(), moved: 0}; }, {passive: true});
+  el.addEventListener("touchmove", e => { if (!g) return; const t = e.touches;
+    if (g.pinch) { if (t.length >= 2) { e.preventDefault(); zoom(g.f, g.b, g.b.r * g.d / dist(t)); } return; }
+    const dx = t[0].clientX - g.x, dy = t[0].clientY - g.y;
+    if (!g.moved && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g = null; return; }   // 直向：照常捲頁面
+    if (!g.moved && Math.abs(dx) > 8) g.moved = 1;
+    if (g.moved) { e.preventDefault(); pan(g.b, dx); } }, {passive: false});
+  el.addEventListener("touchend", e => {
+    if (g && !g.pinch && !g.moved && V.tap) V.tap(g.x);
+    g = e.touches.length === 1 && g && g.pinch ? {x: e.touches[0].clientX, y: e.touches[0].clientY, b: V.state(), moved: 1} : (e.touches.length ? g : null); });
+  el.addEventListener("mousedown", e => { if (e.button) return; e.preventDefault(); ZP_M = {x: e.clientX, b: V.state(), pan, el}; el.style.cursor = "grabbing"; });
+  el.addEventListener("mousemove", e => { if (!ZP_M && V.hover) V.hover(e.clientX); });
+  el.addEventListener("mouseleave", () => { if (!ZP_M && V.leave) V.leave(); });
+  el.addEventListener("wheel", e => { e.preventDefault(); const s = V.state(); zoom(frac(e.clientX), s, s.r * Math.exp(e.deltaY * .0015)); }, {passive: false});
+  if (!zoomPan.w) { zoomPan.w = 1;
+    addEventListener("mousemove", e => { if (ZP_M) ZP_M.pan(ZP_M.b, e.clientX - ZP_M.x); });
+    addEventListener("mouseup", () => { if (ZP_M) ZP_M.el.style.cursor = "grab"; ZP_M = null; }); }
+}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = (v, d = 2) => v == null || isNaN(v) ? "—" : Number(v).toLocaleString("zh-TW", {minimumFractionDigits: d, maximumFractionDigits: d});
@@ -95,9 +130,7 @@ function render() {
       <label style="margin-left:auto;display:flex;gap:4px;align-items:center;color:#344054"><input type="checkbox" id="boll" ${BOLL ? "checked" : ""}>布林通道（20 日、2 倍標準差）</label></div>
     ${bbStatus()}
     <div class="info" id="kinfo"></div><div id="kc"></div>
-    <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mute);margin-top:4px"><span>較早</span>
-      <input type="range" id="kpan" style="flex:1" aria-label="拖曳看更早的日期"><span>最新</span></div>
-    <div class="mute" style="font-size:11px" id="kpanl">拖曳滑桿可以往前看更早的 K 線</div></section>
+    <div class="mute" style="font-size:11px;margin-top:4px" id="kpanl"></div></section>
   <section><h2>三大法人買賣超 <small>單位：張</small><span style="flex:1"></span>
     <span class="seg" id="cs"><button data-k="sum">合計</button><button data-k="1">外資</button><button data-k="2">投信</button><button data-k="3">自營商</button></span></h2>
     <div class="info" id="cinfo"></div><div id="cc"></div><div class="scroll"><table id="ct"></table></div></section>
@@ -108,8 +141,10 @@ function render() {
   $("wlb").onclick = () => { let w = wl(); if (w.includes(S.code)) w = w.filter(c => c !== S.code); else w.push(S.code);
     localStorage.setItem(KEY, JSON.stringify(w)); render(); };
   $("boll").onchange = e => { BOLL = e.target.checked; localStorage.setItem("tw-boll", BOLL ? "1" : "0"); drawK(); };
-  document.querySelectorAll("#rng button").forEach(b => { b.classList.toggle("on", +b.dataset.n === RANGE); b.onclick = () => { RANGE = +b.dataset.n; OFF = 0; render(); }; });
-  $("kpan").oninput = e => { const n = allK().length; OFF = Math.max(0, n - Math.min(RANGE, n) - +e.target.value); drawK(); };
+  document.querySelectorAll("#rng button").forEach(b => { b.onclick = () => { RANGE = +b.dataset.n; OFF = 0; drawK(); }; });
+  zoomPan($("kc"), {n: () => allK().length, maxR: () => HIST !== null && !LOADING ? Math.max(20, allK().length) : 1200,
+    state: () => ({st: KG.st, r: KG.r, R: RANGE, off: OFF}), plot: () => [$("kc").getBoundingClientRect().left + KG.pl, KG.pw],
+    set: (r, off) => { RANGE = r; OFF = off; }, draw: drawK, tap: x => KG.at(x), hover: x => KG.at(x), leave: () => KG.hide()});
   document.querySelectorAll("#cs button").forEach(b => { b.classList.toggle("on", b.dataset.k === CHIP); b.onclick = () => { CHIP = b.dataset.k; render(); }; });
   drawK(); drawChips(); drawMargin();
 }
@@ -253,6 +288,7 @@ function bbStatus() {
 
 function W(el) { return Math.max(300, el.clientWidth || 600); }
 
+let KG = {st: 0, r: 1, pl: 8, pw: 1, at() {}, hide() {}}, KC = null;
 // 長期 K 線：s/ 只有最近 300 根，更早的放在 h/<代號>.json（每月更新），需要時才載入
 function allK() {
   const k = S.k || [];
@@ -266,26 +302,32 @@ function needHist() {
     .catch(() => { HIST = []; }).finally(() => { LOADING = false; drawK(); });
 }
 
-function drawK() {
-  const el = $("kc"), k = allK();
-  if (HIST === null && (RANGE > k.length - 1 || OFF > 0 || RANGE >= 240)) needHist();
-  if (k.length < 2) { el.innerHTML = '<div class="empty">K 線資料還在補齊中</div>'; return; }
-  const C = k.map(b => b[4]);
+function kCalc() {   // 均線、布林只在資料變了才重算（縮放時每一格畫面都會呼叫 drawK）
+  if (KC && KC.S === S && KC.H === HIST) return KC;
+  const k = allK(), C = k.map(b => b[4]);
   const MA = [5, 20, 60, 240].map(n => C.map((_, i) => ma(C, n, i)));
   const SD = C.map((_, i) => { if (i < 19) return null; const m = MA[1][i]; let v = 0; for (let j = i - 19; j <= i; j++) v += (C[j] - m) ** 2; return Math.sqrt(v / 20); });
   const BU = C.map((_, i) => SD[i] == null ? null : MA[1][i] + 2 * SD[i]), BL = C.map((_, i) => SD[i] == null ? null : MA[1][i] - 2 * SD[i]);
-  const en = Math.max(Math.min(RANGE, k.length), k.length - OFF), st = Math.max(0, en - RANGE), bars = k.slice(st, en), n = bars.length;
-  const pan = $("kpan");
-  if (pan) { pan.min = 0; pan.max = Math.max(0, k.length - Math.min(RANGE, k.length)); pan.value = st; pan.disabled = +pan.max === 0;
-    $("kpanl").textContent = LOADING ? "載入更早的 K 線中…" : `顯示 ${bars[0][0]} ～ ${bars[n - 1][0]}（共 ${k.length} 根日 K），拖曳滑桿可以往前看` +
-      (HIST !== null && !HIST.length && RANGE > k.length ? "；更早的資料還在補（每月更新一次），或這檔上市時間較短" : ""); }
+  return KC = {S, H: HIST, k, MA, BU, BL};
+}
+function drawK() {
+  const el = $("kc");
+  if (HIST === null && (RANGE > (S.k || []).length - 1 || OFF > 0 || RANGE >= 240)) needHist();
+  const {k, MA, BU, BL} = kCalc();
+  if (k.length < 2) { el.innerHTML = '<div class="empty">K 線資料還在補齊中</div>'; return; }
+  const r = Math.max(2, Math.min(Math.round(RANGE), k.length)), en = Math.min(k.length, Math.max(r, k.length - Math.round(OFF))), st = en - r;
+  const bars = k.slice(st, en), n = bars.length;
+  document.querySelectorAll("#rng button").forEach(b => b.classList.toggle("on", OFF < 1 && Math.abs(RANGE - +b.dataset.n) < 1));
+  $("kpanl").textContent = LOADING ? "載入更早的 K 線中…" : `顯示 ${bars[0][0]} ～ ${bars[n - 1][0]}（${n} 根，共有 ${k.length} 根日 K）・` +
+    (matchMedia("(pointer:coarse)").matches ? "雙指縮放、單指左右拖曳、點一下看當天數字" : "滾輪縮放、按住左右拖曳") +
+    (HIST !== null && !HIST.length && !LOADING && RANGE > k.length ? "；更早的資料還在補（每月更新一次），或這檔上市時間較短" : "");
   const w = W(el), h = w < 500 ? 260 : 340, vh = 70, pl = 8, pr = 52, pt = 8;
   const lows = bars.map(b => b[3]), highs = bars.map(b => b[2]);
   (BOLL ? [...MA, BU, BL] : MA).forEach(m => m.slice(st, en).forEach(v => { if (v != null) { lows.push(v); highs.push(v); } }));
   let lo = Math.min(...lows), hi = Math.max(...highs); const pad = (hi - lo) * .05 || 1; lo -= pad; hi += pad;
   const cw = (w - pl - pr) / n, X = i => pl + cw * i + cw / 2, Y = v => pt + (hi - v) / (hi - lo) * (h - pt - 20);
   const vmax = Math.max(...bars.map(b => b[5])) || 1, VY = v => h + vh - v / vmax * (vh - 6);
-  let s = `<svg width="${w}" height="${h + vh + 18}" style="display:block;touch-action:pan-y">`;
+  let s = `<svg width="${w}" height="${h + vh + 18}" style="display:block">`;
   for (let g = 0; g <= 4; g++) { const v = lo + (hi - lo) * g / 4, y = Y(v);
     s += `<line x1="${pl}" x2="${w - pr}" y1="${y}" y2="${y}" stroke="#f2f4f7"/><text x="${w - pr + 4}" y="${y + 4}">${fmt(v, v >= 100 ? 0 : 1)}</text>`; }
   if (BOLL) {
@@ -314,11 +356,10 @@ function drawK() {
       (BOLL ? `　布林上軌 ${fmt(BU[g])}　下軌 ${fmt(BL[g])}` : ""); };
   info(n - 1);
   const svg = el.querySelector("svg"), line = $("kx");
-  const mv = e => { const r = svg.getBoundingClientRect(), t = e.touches ? e.touches[0] : e;
-    const i = Math.min(n - 1, Math.max(0, Math.floor((t.clientX - r.left - pl) / cw)));
-    line.setAttribute("x1", X(i)); line.setAttribute("x2", X(i)); line.setAttribute("visibility", "visible"); info(i); };
-  svg.addEventListener("mousemove", mv); svg.addEventListener("touchmove", mv, {passive: true});
-  svg.addEventListener("mouseleave", () => { line.setAttribute("visibility", "hidden"); info(n - 1); });
+  KG = {st, r: n, pl, pw: w - pl - pr,
+    at(cx) { const i = Math.min(n - 1, Math.max(0, Math.floor((cx - svg.getBoundingClientRect().left - pl) / cw)));
+      line.setAttribute("x1", X(i)); line.setAttribute("x2", X(i)); line.setAttribute("visibility", "visible"); info(i); },
+    hide() { line.setAttribute("visibility", "hidden"); info(n - 1); }};
 }
 
 function bars(el, rows, color) {
