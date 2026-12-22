@@ -44,7 +44,7 @@ th{cursor:pointer;user-select:none;-webkit-user-select:none}th:hover{color:#1570
 th.sa::after{content:" ▲";font-size:10px}th.sd::after{content:" ▼";font-size:10px}
 </style></head><body>
 <header><button class="fold" type="button" aria-label="收合或展開頂部">收合 ▴</button><h1>台股儀表板</h1><div class="sub" id="sub">個股</div>
-<nav><a href="./">儀表板</a><a href="ma.html">均線糾結</a><a href="bollinger.html">布林通道</a><a href="screener.html">選股器</a><a class="on" href="#">個股</a></nav></header>
+<nav><a href="./">儀表板</a><a href="ma.html">均線糾結</a><a href="bollinger.html">布林通道</a><a href="advice.html">操作建議</a><a href="screener.html">選股器</a><a class="on" href="#">個股</a></nav></header>
 <script>(function(){const h=document.querySelector("header"),b=h.querySelector(".fold"),K="tw-header-folded";
 function set(m){h.classList.toggle("min",m);b.textContent=m?"展開 ▾":"收合 ▴";b.setAttribute("aria-expanded",!m);try{localStorage.setItem(K,m?"1":"")}catch(e){}}
 b.onclick=()=>set(!h.classList.contains("min"));set(localStorage.getItem(K)==="1");})();</script>
@@ -57,7 +57,7 @@ const sgn = (v, d = 2, u = "") => v == null ? "—" : (v > 0 ? "+" : "") + fmt(v
 const cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
 const code = (new URLSearchParams(location.search).get("code") || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
 const KEY = "tw-dashboard-watchlist";
-let S, RANGE = innerWidth < 640 ? 60 : 120, CHIP = "sum", BOLL = localStorage.getItem("tw-boll") !== "0";
+let S, HIST = null, LOADING = false, OFF = 0, RANGE = innerWidth < 640 ? 60 : 120, CHIP = "sum", BOLL = localStorage.getItem("tw-boll") !== "0";
 
 if (!code) $("main").innerHTML = '<section class="empty">網址缺少股票代號，例如 stock.html?code=2330</section>';
 else fetch("s/" + code + ".json", {cache: "no-cache"}).then(r => { if (!r.ok) throw 0; return r.json(); })
@@ -90,11 +90,14 @@ function render() {
   </section>
   ${plan()}
   <section><h2>K 線 <small>日 K・未還原權息</small><span style="flex:1"></span>
-    <span class="seg" id="rng"><button data-n="60">3 個月</button><button data-n="120">6 個月</button><button data-n="240">1 年</button></span></h2>
+    <span class="seg" id="rng"><button data-n="60">3 個月</button><button data-n="120">6 個月</button><button data-n="240">1 年</button><button data-n="480">2 年</button><button data-n="720">3 年</button><button data-n="1200">5 年</button></span></h2>
     <div class="legend"><span><i style="background:#f79009"></i>MA5</span><span><i style="background:#7a5af8"></i>MA20 月線</span><span><i style="background:#1570ef"></i>MA60 季線</span><span><i style="background:#98a2b3"></i>MA240 年線</span>
       <label style="margin-left:auto;display:flex;gap:4px;align-items:center;color:#344054"><input type="checkbox" id="boll" ${BOLL ? "checked" : ""}>布林通道（20 日、2 倍標準差）</label></div>
     ${bbStatus()}
-    <div class="info" id="kinfo"></div><div id="kc"></div></section>
+    <div class="info" id="kinfo"></div><div id="kc"></div>
+    <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mute);margin-top:4px"><span>較早</span>
+      <input type="range" id="kpan" style="flex:1" aria-label="拖曳看更早的日期"><span>最新</span></div>
+    <div class="mute" style="font-size:11px" id="kpanl">拖曳滑桿可以往前看更早的 K 線</div></section>
   <section><h2>三大法人買賣超 <small>單位：張</small><span style="flex:1"></span>
     <span class="seg" id="cs"><button data-k="sum">合計</button><button data-k="1">外資</button><button data-k="2">投信</button><button data-k="3">自營商</button></span></h2>
     <div class="info" id="cinfo"></div><div id="cc"></div><div class="scroll"><table id="ct"></table></div></section>
@@ -105,7 +108,8 @@ function render() {
   $("wlb").onclick = () => { let w = wl(); if (w.includes(S.code)) w = w.filter(c => c !== S.code); else w.push(S.code);
     localStorage.setItem(KEY, JSON.stringify(w)); render(); };
   $("boll").onchange = e => { BOLL = e.target.checked; localStorage.setItem("tw-boll", BOLL ? "1" : "0"); drawK(); };
-  document.querySelectorAll("#rng button").forEach(b => { b.classList.toggle("on", +b.dataset.n === RANGE); b.onclick = () => { RANGE = +b.dataset.n; render(); }; });
+  document.querySelectorAll("#rng button").forEach(b => { b.classList.toggle("on", +b.dataset.n === RANGE); b.onclick = () => { RANGE = +b.dataset.n; OFF = 0; render(); }; });
+  $("kpan").oninput = e => { const n = allK().length; OFF = Math.max(0, n - Math.min(RANGE, n) - +e.target.value); drawK(); };
   document.querySelectorAll("#cs button").forEach(b => { b.classList.toggle("on", b.dataset.k === CHIP); b.onclick = () => { CHIP = b.dataset.k; render(); }; });
   drawK(); drawChips(); drawMargin();
 }
@@ -249,17 +253,35 @@ function bbStatus() {
 
 function W(el) { return Math.max(300, el.clientWidth || 600); }
 
+// 長期 K 線：s/ 只有最近 300 根，更早的放在 h/<代號>.json（每月更新），需要時才載入
+function allK() {
+  const k = S.k || [];
+  if (!HIST || !HIST.length || !k.length) return k;
+  return HIST.filter(b => b[0] < k[0][0]).concat(k);
+}
+function needHist() {
+  if (HIST !== null) return;
+  HIST = []; LOADING = true;
+  fetch("h/" + S.code + ".json", {cache: "no-cache"}).then(r => r.ok ? r.json() : {k: []}).then(d => { HIST = d.k || []; })
+    .catch(() => { HIST = []; }).finally(() => { LOADING = false; drawK(); });
+}
+
 function drawK() {
-  const el = $("kc"), k = S.k || [];
+  const el = $("kc"), k = allK();
+  if (HIST === null && (RANGE > k.length - 1 || OFF > 0 || RANGE >= 240)) needHist();
   if (k.length < 2) { el.innerHTML = '<div class="empty">K 線資料還在補齊中</div>'; return; }
   const C = k.map(b => b[4]);
   const MA = [5, 20, 60, 240].map(n => C.map((_, i) => ma(C, n, i)));
   const SD = C.map((_, i) => { if (i < 19) return null; const m = MA[1][i]; let v = 0; for (let j = i - 19; j <= i; j++) v += (C[j] - m) ** 2; return Math.sqrt(v / 20); });
   const BU = C.map((_, i) => SD[i] == null ? null : MA[1][i] + 2 * SD[i]), BL = C.map((_, i) => SD[i] == null ? null : MA[1][i] - 2 * SD[i]);
-  const st = Math.max(0, k.length - RANGE), bars = k.slice(st), n = bars.length;
+  const en = Math.max(Math.min(RANGE, k.length), k.length - OFF), st = Math.max(0, en - RANGE), bars = k.slice(st, en), n = bars.length;
+  const pan = $("kpan");
+  if (pan) { pan.min = 0; pan.max = Math.max(0, k.length - Math.min(RANGE, k.length)); pan.value = st; pan.disabled = +pan.max === 0;
+    $("kpanl").textContent = LOADING ? "載入更早的 K 線中…" : `顯示 ${bars[0][0]} ～ ${bars[n - 1][0]}（共 ${k.length} 根日 K），拖曳滑桿可以往前看` +
+      (HIST !== null && !HIST.length && RANGE > k.length ? "；更早的資料還在補（每月更新一次），或這檔上市時間較短" : ""); }
   const w = W(el), h = w < 500 ? 260 : 340, vh = 70, pl = 8, pr = 52, pt = 8;
   const lows = bars.map(b => b[3]), highs = bars.map(b => b[2]);
-  (BOLL ? [...MA, BU, BL] : MA).forEach(m => m.slice(st).forEach(v => { if (v != null) { lows.push(v); highs.push(v); } }));
+  (BOLL ? [...MA, BU, BL] : MA).forEach(m => m.slice(st, en).forEach(v => { if (v != null) { lows.push(v); highs.push(v); } }));
   let lo = Math.min(...lows), hi = Math.max(...highs); const pad = (hi - lo) * .05 || 1; lo -= pad; hi += pad;
   const cw = (w - pl - pr) / n, X = i => pl + cw * i + cw / 2, Y = v => pt + (hi - v) / (hi - lo) * (h - pt - 20);
   const vmax = Math.max(...bars.map(b => b[5])) || 1, VY = v => h + vh - v / vmax * (vh - 6);
@@ -267,7 +289,7 @@ function drawK() {
   for (let g = 0; g <= 4; g++) { const v = lo + (hi - lo) * g / 4, y = Y(v);
     s += `<line x1="${pl}" x2="${w - pr}" y1="${y}" y2="${y}" stroke="#f2f4f7"/><text x="${w - pr + 4}" y="${y + 4}">${fmt(v, v >= 100 ? 0 : 1)}</text>`; }
   if (BOLL) {
-    const pu = BU.slice(st).map((v, i) => v == null ? null : [X(i), Y(v)]), pl2 = BL.slice(st).map((v, i) => v == null ? null : [X(i), Y(v)]);
+    const pu = BU.slice(st, en).map((v, i) => v == null ? null : [X(i), Y(v)]), pl2 = BL.slice(st, en).map((v, i) => v == null ? null : [X(i), Y(v)]);
     const okU = pu.filter(Boolean), okL = pl2.filter(Boolean);
     if (okU.length > 1) s += `<polygon points="${okU.map(p => p.join(",")).join(" ")} ${okL.reverse().map(p => p.join(",")).join(" ")}" fill="#1570ef" fill-opacity=".06"/>` +
       `<polyline points="${pu.filter(Boolean).map(p => p.join(",")).join(" ")}" fill="none" stroke="#2e90fa" stroke-dasharray="4 3"/>` +
@@ -280,7 +302,7 @@ function drawK() {
     s += `<rect x="${x - bw / 2}" y="${y1}" width="${bw}" height="${Math.max(1, y2 - y1)}" fill="${up ? "#fff" : c}" stroke="${c}"/>`;
     s += `<rect x="${x - bw / 2}" y="${VY(b[5])}" width="${bw}" height="${h + vh - VY(b[5])}" fill="${up ? "#fda29b" : "#75e0a7"}"/>`; });
   ["#f79009", "#7a5af8", "#1570ef", "#98a2b3"].forEach((col, j) => {
-    const pts = MA[j].slice(st).map((v, i) => v == null ? null : `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).filter(Boolean);
+    const pts = MA[j].slice(st, en).map((v, i) => v == null ? null : `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).filter(Boolean);
     if (pts.length > 1) s += `<polyline points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="1.3"/>`; });
   s += `<text x="${pl}" y="${h + 10}">成交量（張）最高 ${fmt(vmax, 0)}</text>`;
   [0, Math.floor(n / 2), n - 1].forEach((i, j) => s += `<text x="${X(i)}" y="${h + vh + 14}" text-anchor="${["start", "middle", "end"][j]}">${bars[i][0]}</text>`);
