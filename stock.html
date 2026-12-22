@@ -45,7 +45,7 @@ th{cursor:pointer;user-select:none;-webkit-user-select:none}th:hover{color:#1570
 th.sa::after{content:" ▲";font-size:10px}th.sd::after{content:" ▼";font-size:10px}
 </style></head><body>
 <header><button class="fold" type="button" aria-label="收合或展開頂部">收合 ▴</button><h1>台股儀表板</h1><div class="sub" id="sub">個股</div>
-<nav><a href="./">儀表板</a><a href="ma.html">均線糾結</a><a href="bollinger.html">布林通道</a><a href="advice.html">操作建議</a><a href="screener.html">選股器</a><a class="on" href="#">個股</a></nav></header>
+<nav><a href="./">儀表板</a><a href="ma.html">均線糾結</a><a href="bollinger.html">布林通道</a><a href="advice.html">操作建議</a><a href="highs.html">創一年新高</a><a href="screener.html">選股器</a><a class="on" href="#">個股</a></nav></header>
 <script>(function(){const h=document.querySelector("header"),b=h.querySelector(".fold"),K="tw-header-folded";
 function set(m){h.classList.toggle("min",m);b.textContent=m?"展開 ▾":"收合 ▴";b.setAttribute("aria-expanded",!m);try{localStorage.setItem(K,m?"1":"")}catch(e){}}
 b.onclick=()=>set(!h.classList.contains("min"));set(localStorage.getItem(K)==="1");})();</script>

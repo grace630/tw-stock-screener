@@ -1,0 +1,162 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>創一年新高｜台股儀表板</title>
+<style>
+:root{--up:#d92d20;--down:#079455;--ink:#101828;--mute:#667085;--line:#eaecf0;--bg:#f5f7fa;--accent:#1570ef}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Noto Sans TC","PingFang TC",sans-serif;color:var(--ink);background:var(--bg)}
+header{background:#0b1f3a;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:50;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+header h1{margin:0;font-size:19px}header .sub{font-size:12px;opacity:.75;margin-top:2px}
+header nav{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+header nav a{color:#fff;font-size:13px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.12);text-decoration:none}
+header nav a.on{background:#fff;color:#0b1f3a;font-weight:600}
+header .fold{position:absolute;right:12px;top:10px;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer}
+header.min{padding:8px 16px}header.min h1{font-size:15px}header.min .sub,header.min nav{display:none}
+main{max-width:1200px;margin:0 auto;padding:12px;display:grid;gap:12px}
+section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:14px;cursor:pointer}
+.tabs button.on{background:#0b1f3a;color:#fff;border-color:#0b1f3a;font-weight:600}
+.tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px;margin:10px 0}
+.tools label{display:flex;gap:4px;align-items:center}select{font:inherit;font-size:13px;padding:3px 6px;border:1px solid #d0d5dd;border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{color:#475467;font-weight:500}th:first-child,td:first-child{text-align:left}.scroll{overflow-x:auto}
+.up{color:var(--up)}.down{color:var(--down)}.mute{color:var(--mute)}
+a.sl{color:inherit;text-decoration:none}a.sl:hover{color:var(--accent);text-decoration:underline}
+.plus{border:1px solid #d0d5dd;background:#fff;border-radius:6px;padding:2px 8px;cursor:pointer}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:999px;background:#f2f4f7;color:#344054;margin:1px}
+.tag.r{background:#fef3f2;color:var(--up)}.tag.g{background:#ecfdf3;color:var(--down)}
+.note{font-size:12px;color:var(--mute);line-height:1.7;margin-top:8px}.empty{padding:24px;text-align:center;color:var(--mute)}
+.rule{font-size:13px;line-height:1.8;background:#f9fafb;border-radius:8px;padding:10px 12px;margin-top:10px}
+@media(max-width:640px){.hm{display:none}}
+th,td,table th[style],table td[style]{text-align:left!important}
+header nav,.tabs{display:flex;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:thin;-webkit-overflow-scrolling:touch;padding-bottom:4px}header nav a,.tabs button{flex:0 0 auto;white-space:nowrap}header nav::-webkit-scrollbar,.tabs::-webkit-scrollbar{height:4px}header nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.35);border-radius:2px}.tabs::-webkit-scrollbar-thumb{background:#d0d5dd;border-radius:2px}
+th{cursor:pointer;user-select:none;-webkit-user-select:none}th:hover{color:#1570ef}
+th.sa::after{content:" ▲";font-size:10px}th.sd::after{content:" ▼";font-size:10px}
+</style></head><body>
+<header><button class="fold" type="button" aria-label="收合或展開頂部">收合 ▴</button><h1>台股儀表板</h1><div class="sub" id="sub"></div>
+<nav><a href="./">儀表板</a><a href="ma.html">均線糾結</a><a href="bollinger.html">布林通道</a><a href="advice.html">操作建議</a><a class="on" href="highs.html">創一年新高</a><a href="screener.html">選股器</a></nav></header>
+<script>(function(){const h=document.querySelector("header"),b=h.querySelector(".fold"),K="tw-header-folded";
+function set(m){h.classList.toggle("min",m);b.textContent=m?"展開 ▾":"收合 ▴";b.setAttribute("aria-expanded",!m);try{localStorage.setItem(K,m?"1":"")}catch(e){}}
+b.onclick=()=>set(!h.classList.contains("min"));set(localStorage.getItem(K)==="1");})();</script>
+<main>
+<section><div id="mkt" style="font-size:13px;margin-bottom:10px"></div>
+<div class="rule" style="margin-top:0"><b>創一年新高</b>：今天收盤剛突破過去 240 個交易日（約一年）的最高價。<br>
+<b>買賣</b>：訊號隔天開盤買進；停損 ＝ 買進價 −10%（盤中跌破就賣）；沒停損就持有 60 個交易日後賣出，不設停利。
+想抱更久：停損 −20%、持有 120 個交易日（回測報酬更高，但單筆虧損也更大）。<br>
+<b>注意</b>：勝率只有 3～4 成，大部分是小賠停損，靠少數大漲股賺錢；要分散買多檔、照規則停損，才會接近回測結果。</div>
+<div class="tools"><label><span class="mute">訊號日期</span><select id="ago"><option value="0">今天（明天開盤買）</option><option value="5" selected>最近 5 個交易日</option></select></label>
+<label><span class="mute">流動性（訊號日與近 5 日均量）≥</span><select id="liq"><option value="0">不限</option><option value="500" selected>500 張</option><option value="1000">1,000 張</option><option value="3000">3,000 張</option></select></label>
+<span style="flex:1"></span><b id="cnt"></b></div>
+<div class="scroll"><table id="T"></table></div>
+<div id="bt"></div>
+<div class="note">價格未還原權息：除權息、減資後的價格跳動可能造成假的新高或錯過新高。「已過幾天」是訊號日之後的交易日數；
+進場價用訊號隔天的開盤價，今天出現的訊號還不知道明天開盤，先用今天收盤估停損。這些是規則訊號，不是買賣建議。點欄位名稱可以排序。</div>
+</section></main>
+<script>
+const D = {"generated":"2026-12-23 01:25","quote_date":"2026-12-22","mkt":{"ok":false,"close":38667.49,"ma20":39032.69,"date":"2026-12-22"},"rows":[{"ago":1,"date":"2026-12-21","sclose":181.0,"hi":180.0,"brk":0.56,"entry":181.0,"stop":162.9,"since":-1.66,"lots":696,"avg5":611,"vr":2.47,"code":"1232","name":"大統益","industry":"食品工業","close":178.0,"change":-3.0,"pct":-1.66,"pe":17.03,"ratio":89.8,"mid":168.75,"dev":5.48},{"ago":4,"date":"2026-12-16","sclose":129.5,"hi":128.0,"brk":1.17,"entry":130.5,"stop":117.45,"since":4.6,"lots":2548,"avg5":1956,"vr":0.89,"code":"2254","name":"巨鎧精密-創","industry":"創新板股票","close":136.5,"change":1.0,"pct":0.74,"pe":null,"ratio":null,"mid":121.03,"dev":12.78},{"ago":2,"date":"2026-12-18","sclose":776.0,"hi":754.0,"brk":2.92,"entry":832.0,"stop":748.8,"since":-1.68,"lots":9975,"avg5":6298,"vr":3.12,"code":"2395","name":"研華","industry":"電子工業","close":818.0,"change":-35.0,"pct":-4.1,"pe":41.42,"ratio":134.7,"mid":663.85,"dev":23.22},{"ago":4,"date":"2026-12-16","sclose":101.0,"hi":94.3,"brk":7.1,"entry":101.5,"stop":91.35,"since":-0.49,"lots":42558,"avg5":32832,"vr":1.86,"code":"2471","name":"資通","industry":"電子工業","close":101.0,"change":2.7,"pct":2.75,"pe":20.2,"ratio":136.9,"mid":81.8,"dev":23.47},{"ago":3,"date":"2026-12-17","sclose":19.0,"hi":17.4,"brk":9.2,"entry":19.8,"stop":17.82,"since":0.76,"lots":326,"avg5":896,"vr":0.66,"code":"2849","name":"安泰銀","industry":"金融保險","close":19.95,"change":0.0,"pct":0.0,"pe":20.57,"ratio":82.5,"mid":16.78,"dev":18.89},{"ago":4,"date":"2026-12-16","sclose":29.45,"hi":28.0,"brk":5.18,"entry":32.35,"stop":29.12,"since":-0.77,"lots":87,"avg5":94,"vr":3.09,"code":"2939","name":"永邑-KY","industry":"貿易百貨","close":32.1,"change":0.75,"pct":2.39,"pe":null,"ratio":null,"mid":24.48,"dev":31.13},{"ago":3,"date":"2026-12-17","sclose":159.5,"hi":158.0,"brk":0.95,"entry":160.0,"stop":144.0,"since":7.81,"lots":16221,"avg5":11167,"vr":1.94,"code":"3029","name":"零壹","industry":"電子工業","close":172.5,"change":1.0,"pct":0.58,"pe":23.06,"ratio":138.5,"mid":143.4,"dev":20.29},{"ago":0,"date":"2026-12-22","sclose":55.8,"hi":51.4,"brk":8.56,"entry":null,"stop":50.22,"since":null,"lots":64633,"avg5":34096,"vr":4.02,"code":"3704","name":"合勤控","industry":"電子工業","close":55.8,"change":5.0,"pct":9.84,"pe":17.83,"ratio":96.6,"mid":40.7,"dev":37.1},{"ago":1,"date":"2026-12-21","sclose":311.0,"hi":291.0,"brk":6.87,"entry":308.0,"stop":277.2,"since":3.08,"lots":17462,"avg5":8492,"vr":3.55,"code":"4576","name":"大銀微系統","industry":"電機機械","close":317.5,"change":6.5,"pct":2.09,"pe":65.87,"ratio":31.8,"mid":232.05,"dev":36.82},{"ago":0,"date":"2026-12-22","sclose":127.0,"hi":117.5,"brk":8.09,"entry":null,"stop":114.3,"since":null,"lots":5020,"avg5":2486,"vr":7.0,"code":"6183","name":"關貿","industry":"資訊服務業","close":127.0,"change":11.5,"pct":9.96,"pe":26.19,"ratio":115.7,"mid":97.78,"dev":29.88},{"ago":1,"date":"2026-12-21","sclose":211.0,"hi":204.0,"brk":3.43,"entry":211.0,"stop":189.9,"since":1.42,"lots":2987,"avg5":1235,"vr":3.42,"code":"6214","name":"精誠","industry":"電子工業","close":214.0,"change":3.0,"pct":1.42,"pe":21.68,"ratio":119.1,"mid":184.15,"dev":16.21},{"ago":1,"date":"2026-12-21","sclose":170.0,"hi":166.5,"brk":2.1,"entry":176.0,"stop":158.4,"since":-4.26,"lots":9396,"avg5":12548,"vr":2.06,"code":"6416","name":"瑞祺電通","industry":"電子工業","close":168.5,"change":-1.5,"pct":-0.88,"pe":24.82,"ratio":108.0,"mid":130.7,"dev":28.92},{"ago":0,"date":"2026-12-22","sclose":925.0,"hi":885.0,"brk":4.52,"entry":null,"stop":832.5,"since":null,"lots":8445,"avg5":3773,"vr":5.08,"code":"6526","name":"達發","industry":"半導體業","close":925.0,"change":84.0,"pct":9.99,"pe":48.23,"ratio":94.4,"mid":728.3,"dev":27.01},{"ago":2,"date":"2026-12-18","sclose":516.0,"hi":510.0,"brk":1.18,"entry":542.0,"stop":487.8,"since":13.28,"lots":14097,"avg5":17491,"vr":1.41,"code":"7765","name":"中華資安","industry":"數位雲端","close":614.0,"change":47.0,"pct":8.29,"pe":52.52,"ratio":null,"mid":411.62,"dev":49.17},{"ago":2,"date":"2026-12-18","sclose":396.5,"hi":362.0,"brk":9.53,"entry":396.5,"stop":356.85,"since":-1.26,"lots":5045,"avg5":3515,"vr":3.6,"code":"3147","name":"大綜","industry":"資訊服務業","close":391.5,"change":1.5,"pct":0.38,"pe":19.71,"ratio":133.4,"mid":308.85,"dev":26.76},{"ago":3,"date":"2026-12-17","sclose":89.1,"hi":88.5,"brk":0.68,"entry":89.4,"stop":80.46,"since":0.78,"lots":2408,"avg5":2093,"vr":2.09,"code":"4105","name":"東洋","industry":"生技醫療業","close":90.1,"change":0.8,"pct":0.9,"pe":13.51,"ratio":86.2,"mid":83.73,"dev":7.61},{"ago":0,"date":"2026-12-22","sclose":132.5,"hi":126.5,"brk":4.74,"entry":null,"stop":119.25,"since":null,"lots":1992,"avg5":1274,"vr":0.95,"code":"4174","name":"浩鼎","industry":"生技醫療業","close":132.5,"change":12.0,"pct":9.96,"pe":null,"ratio":null,"mid":90.66,"dev":46.15},{"ago":3,"date":"2026-12-17","sclose":76.6,"hi":72.0,"brk":6.39,"entry":82.0,"stop":73.8,"since":23.78,"lots":544,"avg5":488,"vr":1.1,"code":"4198","name":"欣大健康","industry":"生技醫療業","close":101.5,"change":8.9,"pct":9.61,"pe":null,"ratio":null,"mid":60.94,"dev":66.56},{"ago":2,"date":"2026-12-18","sclose":25.3,"hi":23.6,"brk":7.2,"entry":27.7,"stop":24.93,"since":-16.61,"lots":1311,"avg5":383,"vr":21.32,"code":"4430","name":"耀億","industry":"其他","close":23.1,"change":-1.95,"pct":-7.78,"pe":47.14,"ratio":null,"mid":21.3,"dev":8.45},{"ago":1,"date":"2026-12-21","sclose":64.0,"hi":62.3,"brk":2.73,"entry":70.0,"stop":63.0,"since":0.57,"lots":1055,"avg5":1269,"vr":2.45,"code":"5212","name":"凌網","industry":"資訊服務業","close":70.4,"change":6.4,"pct":10.0,"pe":15.3,"ratio":102.1,"mid":52.27,"dev":34.69},{"ago":4,"date":"2026-12-16","sclose":44.0,"hi":43.5,"brk":1.15,"entry":44.55,"stop":40.09,"since":28.4,"lots":5343,"avg5":4987,"vr":0.77,"code":"5490","name":"同亨","industry":"電腦及週邊設備業","close":57.2,"change":4.2,"pct":7.92,"pe":21.11,"ratio":null,"mid":37.59,"dev":52.17},{"ago":1,"date":"2026-12-21","sclose":187.0,"hi":186.5,"brk":0.27,"entry":188.5,"stop":169.65,"since":-0.8,"lots":9458,"avg5":8644,"vr":1.04,"code":"6199","name":"天品","industry":"其他","close":187.0,"change":0.0,"pct":0.0,"pe":16.33,"ratio":12.1,"mid":179.4,"dev":4.24},{"ago":2,"date":"2026-12-18","sclose":27.5,"hi":26.18,"brk":5.04,"entry":28.05,"stop":25.25,"since":0.89,"lots":1578,"avg5":2340,"vr":2.82,"code":"6241","name":"鑫永洋","industry":"通信網路業","close":28.3,"change":-0.3,"pct":-1.05,"pe":33.29,"ratio":null,"mid":18.33,"dev":54.39},{"ago":3,"date":"2026-12-17","sclose":128.0,"hi":126.0,"brk":1.59,"entry":132.0,"stop":118.8,"since":21.21,"lots":4864,"avg5":4096,"vr":0.74,"code":"6245","name":"立端","industry":"通信網路業","close":160.0,"change":6.0,"pct":3.9,"pe":31.37,"ratio":216.3,"mid":107.87,"dev":48.33},{"ago":1,"date":"2026-12-21","sclose":198.5,"hi":195.0,"brk":1.79,"entry":206.5,"stop":185.85,"since":5.57,"lots":3571,"avg5":1922,"vr":5.09,"code":"6263","name":"普萊德","industry":"通信網路業","close":218.0,"change":19.5,"pct":9.82,"pe":23.37,"ratio":139.9,"mid":162.65,"dev":34.03},{"ago":3,"date":"2026-12-17","sclose":187.0,"hi":186.0,"brk":0.54,"entry":203.0,"stop":182.7,"since":12.81,"lots":622,"avg5":983,"vr":0.67,"code":"6590","name":"普鴻","industry":"資訊服務業","close":229.0,"change":5.0,"pct":2.23,"pe":51.46,"ratio":349.8,"mid":140.92,"dev":62.5},{"ago":0,"date":"2026-12-22","sclose":375.0,"hi":366.5,"brk":2.32,"entry":null,"stop":337.5,"since":null,"lots":9064,"avg5":7631,"vr":2.9,"code":"6690","name":"安碁資訊","industry":"數位雲端類","close":375.0,"change":9.0,"pct":2.46,"pe":33.22,"ratio":160.6,"mid":286.57,"dev":30.86},{"ago":1,"date":"2026-12-21","sclose":54.7,"hi":52.2,"brk":4.79,"entry":60.1,"stop":54.09,"since":0.0,"lots":375,"avg5":329,"vr":0.95,"code":"6865","name":"偉康科技","industry":"數位雲端類","close":60.1,"change":5.4,"pct":9.87,"pe":null,"ratio":null,"mid":39.93,"dev":50.51},{"ago":3,"date":"2026-12-17","sclose":234.0,"hi":230.0,"brk":1.74,"entry":239.0,"stop":215.1,"since":1.88,"lots":453,"avg5":362,"vr":1.77,"code":"6922","name":"宸曜","industry":"電腦及週邊設備業","close":243.5,"change":-8.0,"pct":-3.18,"pe":20.72,"ratio":81.5,"mid":210.47,"dev":15.69},{"ago":1,"date":"2026-12-21","sclose":235.0,"hi":231.5,"brk":1.51,"entry":244.5,"stop":220.05,"since":3.48,"lots":3601,"avg5":4376,"vr":1.94,"code":"7714","name":"創泓科技","industry":"數位雲端類","close":253.0,"change":18.0,"pct":7.66,"pe":28.24,"ratio":null,"mid":180.97,"dev":39.8},{"ago":0,"date":"2026-12-22","sclose":73.5,"hi":71.3,"brk":3.09,"entry":null,"stop":66.15,"since":null,"lots":27900,"avg5":13893,"vr":9.29,"code":"8050","name":"廣積","industry":"電腦及週邊設備業","close":73.5,"change":3.9,"pct":5.6,"pe":25.0,"ratio":103.1,"mid":55.21,"dev":33.13},{"ago":1,"date":"2026-12-21","sclose":82.8,"hi":81.7,"brk":1.35,"entry":82.7,"stop":74.43,"since":-2.3,"lots":31247,"avg5":11903,"vr":9.61,"code":"8234","name":"新漢","industry":"電腦及週邊設備業","close":80.8,"change":-2.0,"pct":-2.42,"pe":126.25,"ratio":175.3,"mid":60.69,"dev":33.14},{"ago":3,"date":"2026-12-17","sclose":151.0,"hi":148.5,"brk":1.68,"entry":165.0,"stop":148.5,"since":21.52,"lots":1621,"avg5":2219,"vr":1.61,"code":"8272","name":"全景軟體","industry":"資訊服務業","close":200.5,"change":18.0,"pct":9.86,"pe":44.36,"ratio":null,"mid":119.3,"dev":68.06},{"ago":3,"date":"2026-12-17","sclose":53.6,"hi":52.0,"brk":3.08,"entry":53.7,"stop":48.33,"since":-1.3,"lots":4832,"avg5":3027,"vr":1.14,"code":"8415","name":"大國鋼","industry":"鋼鐵工業","close":53.0,"change":0.1,"pct":0.19,"pe":11.52,"ratio":102.0,"mid":48.89,"dev":8.41}],"bt":{"made":"2026-12-22","from":"2022-12-28","to":"2026-12-21","stocks":1324,"skipped":649,"res":{"all|rand|s10h20":{"n":34499,"win":39.5,"trim":-0.71,"pf":0.97,"worst":-19.5,"aw":11.8,"al":-7.9,"years":{"2022":[418,7.43],"2023":[7969,0.18],"2024":[8953,-0.99],"2025":[7978,-0.37],"2026":[9181,-1.87]}},"all|rand|s10h60":{"n":17125,"win":32.0,"trim":-0.5,"pf":1.13,"worst":-19.5,"aw":23.8,"al":-9.9,"years":{"2022":[418,13.85],"2023":[3592,1.98],"2024":[4374,-1.02],"2025":[3909,0.03],"2026":[4832,-3.43]}},"all|rand|s20h120":{"n":8035,"win":38.2,"trim":1.38,"pf":1.35,"worst":-28.5,"aw":36.8,"al":-16.8,"years":{"2022":[418,24.47],"2023":[1745,7.62],"2024":[1993,-4.7],"2025":[2013,7.75],"2026":[1866,-9.35]}},"mkt|rand|s10h20":{"n":25947,"win":39.9,"trim":-0.26,"pf":1.08,"worst":-19.5,"aw":12.2,"al":-7.5,"years":{"2023":[6531,0.11],"2024":[7321,-1.19],"2025":[5714,0.66],"2026":[6381,-0.29]}},"mkt|rand|s10h60":{"n":13390,"win":32.2,"trim":-0.21,"pf":1.19,"worst":-19.5,"aw":24.1,"al":-9.6,"years":{"2023":[3262,2.26],"2024":[3823,-1.99],"2025":[2955,1.27],"2026":[3350,-1.62]}},"mkt|rand|s20h120":{"n":6851,"win":40.3,"trim":3.04,"pf":1.56,"worst":-28.5,"aw":37.6,"al":-16.3,"years":{"2023":[1879,9.99],"2024":[1942,-3.57],"2025":[1591,12.83],"2026":[1439,-6.72]}},"all|nh|s10h20":{"n":4908,"win":36.8,"trim":0.28,"pf":1.18,"worst":-19.5,"aw":18.5,"al":-9.1,"years":{"2022":[4,0.78],"2023":[1490,0.31],"2024":[1411,-0.28],"2025":[654,1.57],"2026":[1349,0.37]}},"all|nh|s10h60":{"n":3739,"win":30.0,"trim":1.58,"pf":1.46,"worst":-19.5,"aw":35.0,"al":-10.3,"years":{"2022":[4,1.4],"2023":[1131,3.66],"2024":[1072,-0.5],"2025":[517,5.11],"2026":[1015,0.13]}},"all|nh|s20h120":{"n":2565,"win":39.8,"trim":6.04,"pf":1.81,"worst":-28.1,"aw":47.8,"al":-17.4,"years":{"2022":[4,29.58],"2023":[834,11.32],"2024":[719,-1.48],"2025":[380,23.58],"2026":[628,-1.71]}},"mkt|nh|s10h20":{"n":4222,"win":36.9,"trim":0.4,"pf":1.21,"worst":-19.5,"aw":18.6,"al":-9.0,"years":{"2023":[1240,0.15],"2024":[1243,-0.24],"2025":[557,2.39],"2026":[1182,0.61]}},"mkt|nh|s10h60":{"n":3337,"win":29.4,"trim":1.42,"pf":1.44,"worst":-19.5,"aw":35.2,"al":-10.2,"years":{"2023":[993,3.09],"2024":[983,-1.14],"2025":[450,6.53],"2026":[911,0.47]}},"mkt|nh|s20h120":{"n":2357,"win":39.3,"trim":6.22,"pf":1.83,"worst":-28.3,"aw":49.4,"al":-17.5,"years":{"2023":[772,10.86],"2024":[670,-2.46],"2025":[340,28.36],"2026":[575,-0.87]}}}}};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (v, d = 2) => v == null || isNaN(v) ? "—" : Number(v).toLocaleString("zh-TW", {minimumFractionDigits: d, maximumFractionDigits: d});
+const sgn = (v, d = 2, u = "") => v == null ? "—" : (v > 0 ? "+" : "") + fmt(v, d) + u;
+const cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
+const KEY = "tw-dashboard-watchlist";
+const wl = () => { try { return JSON.parse(localStorage.getItem(KEY)) || ["2330", "0050"]; } catch (e) { return []; } };
+function add(c) { const w = wl(); if (!w.includes(c)) { w.push(c); localStorage.setItem(KEY, JSON.stringify(w)); } draw(); }
+$("sub").textContent = "創一年新高・行情日期 " + (D.quote_date || "—") + "・產生於 " + D.generated;
+if (D.mkt) $("mkt").innerHTML = `加權指數 ${fmt(D.mkt.close)}，月線 ${fmt(D.mkt.ma20)}：` + (D.mkt.ok ? '<span class="tag r">站上月線</span>（回測中這時進場效果較好）'
+  : '<span class="tag g">在月線之下</span> <b style="color:#b54708">回測中大盤在月線下時優勢較小，建議等大盤站回月線或減少檔數。</b>');
+
+function draw() {
+  const liq = +$("liq").value, ago = +$("ago").value;
+  const rows = D.rows.filter(s => s.lots >= liq && s.avg5 >= liq && (ago === 0 ? s.ago === 0 : true)).sort((a, b) => a.ago - b.ago || (b.vr || 0) - (a.vr || 0));
+  $("cnt").textContent = "符合 " + rows.length + " 檔";
+  if (!rows.length) { $("T").innerHTML = '<tr><td class="empty">沒有符合的股票，可以改看最近 5 天或放寬流動性。</td></tr>'; return; }
+  $("T").innerHTML = "<tr><th>股票</th><th>收盤</th><th>漲跌</th><th>訊號日</th><th>突破幅度<br><small>比一年高點</small></th><th>量比<br><small>訊號日／20 日均量</small></th><th>進場價<br><small>訊號隔天開盤</small></th><th>停損<br><small>進場價 −10%</small></th><th>進場後</th><th>離月線</th><th>本益比</th><th class='hm'>位階</th><th></th></tr>" +
+    rows.map(s => `<tr><td><a class="sl" href="stock.html?code=${s.code}"><b>${s.code}</b> ${esc(s.name)}</a><div class="mute" style="font-size:11px">${esc(s.industry || "")}</div></td>
+      <td class="${cls(s.change)}">${fmt(s.close)}</td><td class="${cls(s.change)}">${sgn(s.pct, 2, "%")}</td>
+      <td>${s.ago === 0 ? '<span class="tag r">今天</span>' : s.date.slice(5) + `<div class="mute" style="font-size:11px">已過 ${s.ago} 天</div>`}</td>
+      <td>${sgn(s.brk, 1, "%")}<div class="mute" style="font-size:11px">高點 ${fmt(s.hi)}</div></td><td><b>${s.vr == null ? "—" : fmt(s.vr, 1) + "×"}</b></td>
+      <td>${s.entry ? fmt(s.entry) : '明天開盤<div class="mute" style="font-size:11px">≈ ' + fmt(s.sclose) + "</div>"}</td>
+      <td class="down"><b>${fmt(s.stop)}</b>${s.entry && s.close <= s.stop ? ' <span class="tag g">已跌破</span>' : ""}</td>
+      <td class="${cls(s.since)}">${s.since == null ? "—" : sgn(s.since, 1, "%")}</td><td>${sgn(s.dev, 1, "%")}</td>
+      <td>${s.pe ? fmt(s.pe) : "—"}</td><td class="hm">${s.ratio == null ? "—" : fmt(s.ratio, 0) + "%"}</td>
+      <td>${wl().includes(s.code) ? '<span class="mute">已觀察</span>' : `<button class="plus" onclick="add('${s.code}')">＋<span class="hm">觀察</span></button>`}</td></tr>`).join("");
+}
+const EX = {s10h20: "停損 −10%、持有 20 天", s10h60: "停損 −10%、持有 60 天（建議）", s20h120: "停損 −20%、持有 120 天"};
+function drawBT() {
+  const T = D.bt; if (!T) return;
+  const pc = v => v == null ? "—" : `<span class="${cls(v)}">${sgn(v, 2, "%")}</span>`;
+  const years = Object.keys(T.res["mkt|rand|s10h60"].years);
+  let rows = "";
+  for (const sc of ["mkt", "all"]) for (const ex of ["s10h20", "s10h60", "s20h120"]) {
+    const s = T.res[`${sc}|nh|${ex}`], b = T.res[`${sc}|rand|${ex}`]; if (!s || !b) continue;
+    const diff = s.trim - b.trim, by = b.years;
+    rows += `<tr><td>${sc === "mkt" ? "大盤站上月線" : "不看大盤"}</td><td>${EX[ex]}</td><td>${fmt(s.n, 0)}</td><td>${fmt(s.win, 1)}%</td>
+      <td><b>${pc(s.trim)}</b></td><td>${pc(b.trim)}</td><td><b class="${cls(diff)}">${sgn(diff, 2)}</b></td><td>${fmt(s.pf)}</td>
+      <td class="hm">${pc(s.aw)}／${pc(s.al)}</td><td class="hm">${pc(s.worst)}</td>` +
+      years.map(y => `<td class="hm">${s.years[y] ? pc(s.years[y][1]) : "—"}${by[y] ? `<div class="mute" style="font-size:11px">隨便買 ${sgn(by[y][1], 2)}</div>` : ""}</td>`).join("") + "</tr>";
+  }
+  $("bt").innerHTML = `<h3 style="font-size:15px;margin:16px 0 6px">回測：${T.from} ～ ${T.to}（約 4 年）・${fmt(T.stocks, 0)} 檔普通股</h3>
+    <div class="scroll"><table><tr><th>範圍</th><th>出場方式</th><th>筆數</th><th>勝率</th><th>去頭尾平均</th><th>隨便買</th><th>差距</th><th>獲利因子</th><th class="hm">平均賺／賠</th><th class="hm">最差一筆</th>` +
+    years.map(y => `<th class="hm">${y}</th>`).join("") + `</tr>${rows}</table></div>
+    <div class="note">訊號隔天開盤買；每筆扣 0.585% 成本；成交量與近 5 日均量 ≥ 500 張；同一檔持有中不重複進場。
+    「去頭尾平均」＝ 去掉最好、最差各 1% 的平均報酬；「隨便買」＝ 每 5 個交易日抽一天、用同樣出場方式；「差距」＝ 多幾個百分點。<br>
+    限制：這 4 年台股大多是多頭，追強勢的方法較吃香，空頭年不一定一樣；只算現在還上市櫃的股票（下市的沒算，報酬偏高，但隨便買也一樣）；
+    期間內有除權、減資大跳動的股票（${fmt(T.skipped, 0)} 檔）排除。回測日期 ${T.made}（手動更新）。</div>`;
+}
+$("liq").onchange = draw; $("ago").onchange = draw;
+draw(); drawBT();
+
+// ---------------------------------------------------------------- 表格排序（點欄位名稱：先由大到小，再點一次反過來）
+(function () {
+  const ST = {};
+  const key = t => t.id || "t" + Array.prototype.indexOf.call(document.querySelectorAll("table"), t);
+  const isHead = r => r.querySelector("th") && !r.querySelector("td");
+  const parts = t => { const rows = Array.from(t.rows); return [rows.filter(isHead), rows.filter(r => !isHead(r))]; };
+  const pinned = r => r.cells.length === 1 || /^(五日合計|合計)/.test((r.cells[0] || {}).textContent || "");
+  function val(td) {
+    if (!td) return null;
+    const s = td.textContent.trim();
+    if (!s || /^[—–-]$/.test(s)) return null;
+    if (/^\d{1,4}[-\/]\d{1,2}/.test(s)) return s;                       // 日期：照字串排
+    const m = s.replace(/,/g, "").replace(/−/g, "-").match(/[+-]?\d+(?:\.\d+)?/);
+    return m ? parseFloat(m[0]) : s;
+  }
+  function sort(t) {
+    const st = ST[key(t)]; if (!st) return;
+    const [head, data] = parts(t), [col, dir] = st;
+    const hr = head[head.length - 1];
+    head.forEach(h => Array.from(h.cells).forEach(c => c.classList.remove("sa", "sd")));
+    if (hr && hr.cells[col]) hr.cells[col].classList.add(dir > 0 ? "sa" : "sd");
+    const body = data.filter(r => !pinned(r)), pin = data.filter(pinned);
+    if (body.length < 2) { body.forEach(r => r.dataset.srt = 1); return; }
+    const keyed = body.map((r, i) => [val(r.cells[col]), i, r]);
+    keyed.sort((a, b) => {
+      const x = a[0], y = b[0];
+      if (x == null && y == null) return a[1] - b[1];
+      if (x == null) return 1; if (y == null) return -1;
+      const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "zh-Hant");
+      return c * dir || a[1] - b[1];
+    });
+    const parent = body[0].parentNode;
+    keyed.forEach(k => { k[2].dataset.srt = 1; parent.appendChild(k[2]); });
+    pin.forEach(r => r.parentNode.appendChild(r));
+  }
+  document.addEventListener("click", e => {
+    const th = e.target.closest("th"); if (!th || e.target.closest("button,a,input,select,label")) return;
+    const t = th.closest("table"); if (!t || t.hasAttribute("data-own-sort") || !isHead(th.parentNode)) return;
+    const k = key(t), col = th.cellIndex, st = ST[k];
+    let dir;
+    if (st && st[0] === col) dir = -st[1];
+    else { const v = parts(t)[1].map(r => val(r.cells[col])).find(x => x != null); dir = typeof v === "number" ? -1 : 1; }
+    ST[k] = [col, dir];
+    sort(t);
+  });
+  new MutationObserver(() => {
+    document.querySelectorAll("table").forEach(t => {
+      if (!ST[key(t)]) return;
+      const d = parts(t)[1].filter(r => !pinned(r));
+      if (d.length && !d[0].dataset.srt) sort(t);
+    });
+  }).observe(document.body, {childList: true, subtree: true});
+})();
+</script></body></html>
