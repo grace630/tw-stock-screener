@@ -40,6 +40,8 @@ th,td,table th[style],table td[style]{text-align:left!important}
 .an{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:10px;margin-top:12px}
 .an>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.an h3{font-size:14px;margin:0 0 6px}
 .an ul{margin:0;padding-left:18px;font-size:13px;line-height:1.75}
+th{cursor:pointer;user-select:none;-webkit-user-select:none}th:hover{color:#1570ef}
+th.sa::after{content:" ▲";font-size:10px}th.sd::after{content:" ▼";font-size:10px}
 </style></head><body>
 <header><button class="fold" type="button" aria-label="收合或展開頂部">收合 ▴</button><h1>台股儀表板</h1><div class="sub" id="sub">個股</div>
 <nav><a href="./">儀表板</a><a href="ma.html">均線糾結</a><a href="bollinger.html">布林通道</a><a href="screener.html">選股器</a><a class="on" href="#">個股</a></nav></header>
@@ -154,6 +156,7 @@ function plan() {
     why = "多頭中回到中軌附近，還差止跌 K／量縮等條件；條件成立的當天會出現在布林通道「回檔低接型」清單。"; }
   else { head = trendUp ? "多頭整理：等回到中軌" : "盤整：沒有明確訊號"; why = "目前不在進場位置，放進觀察清單等訊號。"; }
 
+  if (S.mkt && !S.mkt.ok && !aSig && !bear && !over && c >= lo) why += "<br><b>另外：今天加權指數在月線之下，回測顯示這時進場結果較差，建議等大盤站回月線。</b>";
   // ---- 價位
   const entry = aSig ? c : (bear ? null : mid * 1.015), stop = entry ? entry * 0.9 : null;
   let t1 = up > (entry || c) * 1.01 ? up : null; const t2 = hi250 > (t1 || entry || c) * 1.01 ? hi250 : null;
@@ -164,13 +167,16 @@ function plan() {
     ${card("hl", aSig ? "進場價（明天開盤）" : "建議進場價（回檔低接）", entry ? (aSig ? "≈ " + fmt(c) : fmt(mid) + "～" + fmt(entry)) : "—",
       entry ? (aSig ? "以今天收盤估，實際用明天開盤價" : `中軌～中軌 +1.5%；股價持平的話 5 天後中軌約 ${fmt(mid5)}，需同時量縮＋止跌 K`) : "空頭不建議低接")}
     ${card("st", "停損價", stop ? fmt(stop) : "—", stop ? "進場價 −10%（回測預設），盤中跌破就賣" : "")}
-    ${card("tp", "獲利出場一", t1 ? fmt(t1) : "—", t1 === up ? "布林上軌（會隨時間移動）：先賣一半" : "進場價 +10%")}
-    ${card("tp", "獲利出場二", t2 ? fmt(t2) : "—", t2 ? "近一年最高價（前高壓力）" : "已在近一年高點附近，用移動停利")}
-    ${card("", "報酬風險比", rr ? fmt(rr, 1) + " : 1" : "—", "（出場一 − 進場）÷（進場 − 停損）；≥ 1.5 較划算")}
-    ${card("", "已持有者防守價", fmt(Math.max(L[t], m5)), `跌破今天低點 ${fmt(L[t])} 或收盤破 5 日線 ${fmt(m5)} 先減碼；收盤破中軌 ${fmt(mid)} 出場`)}
+    ${card("tp", "獲利出場", entry ? "持有 20 個交易日" : "—", entry ? "不設停利價：沒碰到停損就抱滿 20 個交易日，第 20 天收盤賣（回測最好的簡單規則）" : "")}
+    ${card("", "壓力一（布林上軌）", t1 ? fmt(t1) : "—", t1 === up ? "上檔參考，不是賣點（會隨時間移動）" : "進場價 +10%")}
+    ${card("", "壓力二（近一年最高）", t2 ? fmt(t2) : "—", t2 ? "前高壓力參考" : "已在近一年高點附近")}
+    ${card("", "上檔／停損比", rr ? fmt(rr, 1) + " : 1" : "—", "（壓力一 − 進場）÷（進場 − 停損）；太小代表通道窄、離上軌近")}
+    ${card("", "已持有者", "買進價 −10% 停損", `或持有滿 20 個交易日出場。跌破 5 日線 ${fmt(m5)}、中軌 ${fmt(mid)} 只當警訊`)}
   </div>
-  <div class="note"><b>出場順序</b>：碰到出場一先賣一半 → 剩下的用移動停利（收盤跌破前一天低點或 5 日線就賣）→ 最多持有 20 個交易日。
-  回測發現「碰上軌就全部賣」和「跌破中軌就賣」都太早下車、報酬比較差，所以只先賣一半。進場前一定要先決定停損，並嚴格執行。</div>`;
+  <div class="note"><b>為什麼不分批停利</b>：回測（大盤站上月線時的回檔低接訊號）比較了幾種出場方式，去掉最好、最差各 1% 後的平均報酬：
+  停損 −10%、抱滿 20 天 <b>+0.55%</b>；碰上軌賣一半、剩下跌破前日低點或 5 日線就賣 −0.12%；碰上軌就全部賣 −0.53%。
+  分批停利的勝率比較高（52% 對 36%），但賺的筆數平均只賺 8%，不分批的平均賺 20%。這個策略靠少數大漲股賺錢，太早賣掉就沒了。
+  代價是過程中常常「漲上去又跌回來」，大約一半的交易會被停損或到期小賠，要能接受。進場前一定要先決定停損，並嚴格執行。</div>`;
 
   // ---- 支撐壓力
   const lv = [["布林上軌", up], ["近一年最高", hi250], ["5 日線", m5], ["近 5 日最低收盤", low5], ["布林中軌（月線）", mid], ["季線", m60], ["布林下軌", lo]];
@@ -335,4 +341,58 @@ function drawMargin() {
         <td class="hm">${r[1] ? fmt(r[2] / r[1] * 100, 1) + "%" : "—"}</td></tr>`; }).join("") : "";
 }
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => S && (drawK(), drawChips(), drawMargin()), 150); });
+
+// ---------------------------------------------------------------- 表格排序（點欄位名稱：先由大到小，再點一次反過來）
+(function () {
+  const ST = {};
+  const key = t => t.id || "t" + Array.prototype.indexOf.call(document.querySelectorAll("table"), t);
+  const isHead = r => r.querySelector("th") && !r.querySelector("td");
+  const parts = t => { const rows = Array.from(t.rows); return [rows.filter(isHead), rows.filter(r => !isHead(r))]; };
+  const pinned = r => r.cells.length === 1 || /^(五日合計|合計)/.test((r.cells[0] || {}).textContent || "");
+  function val(td) {
+    if (!td) return null;
+    const s = td.textContent.trim();
+    if (!s || /^[—–-]$/.test(s)) return null;
+    if (/^\d{1,4}[-\/]\d{1,2}/.test(s)) return s;                       // 日期：照字串排
+    const m = s.replace(/,/g, "").replace(/−/g, "-").match(/[+-]?\d+(?:\.\d+)?/);
+    return m ? parseFloat(m[0]) : s;
+  }
+  function sort(t) {
+    const st = ST[key(t)]; if (!st) return;
+    const [head, data] = parts(t), [col, dir] = st;
+    const hr = head[head.length - 1];
+    head.forEach(h => Array.from(h.cells).forEach(c => c.classList.remove("sa", "sd")));
+    if (hr && hr.cells[col]) hr.cells[col].classList.add(dir > 0 ? "sa" : "sd");
+    const body = data.filter(r => !pinned(r)), pin = data.filter(pinned);
+    if (body.length < 2) { body.forEach(r => r.dataset.srt = 1); return; }
+    const keyed = body.map((r, i) => [val(r.cells[col]), i, r]);
+    keyed.sort((a, b) => {
+      const x = a[0], y = b[0];
+      if (x == null && y == null) return a[1] - b[1];
+      if (x == null) return 1; if (y == null) return -1;
+      const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "zh-Hant");
+      return c * dir || a[1] - b[1];
+    });
+    const parent = body[0].parentNode;
+    keyed.forEach(k => { k[2].dataset.srt = 1; parent.appendChild(k[2]); });
+    pin.forEach(r => r.parentNode.appendChild(r));
+  }
+  document.addEventListener("click", e => {
+    const th = e.target.closest("th"); if (!th || e.target.closest("button,a,input,select,label")) return;
+    const t = th.closest("table"); if (!t || t.hasAttribute("data-own-sort") || !isHead(th.parentNode)) return;
+    const k = key(t), col = th.cellIndex, st = ST[k];
+    let dir;
+    if (st && st[0] === col) dir = -st[1];
+    else { const v = parts(t)[1].map(r => val(r.cells[col])).find(x => x != null); dir = typeof v === "number" ? -1 : 1; }
+    ST[k] = [col, dir];
+    sort(t);
+  });
+  new MutationObserver(() => {
+    document.querySelectorAll("table").forEach(t => {
+      if (!ST[key(t)]) return;
+      const d = parts(t)[1].filter(r => !pinned(r));
+      if (d.length && !d[0].dataset.srt) sort(t);
+    });
+  }).observe(document.body, {childList: true, subtree: true});
+})();
 </script></body></html>
