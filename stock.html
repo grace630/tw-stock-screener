@@ -136,6 +136,7 @@ function plan() {
   const aSig = a && a.touch && a.mid_up3 && a.above60 && a.momentum && a.lower_ok && (a.red || a.shadow || a.engulf) && a.vshrink;
   const bSig = B && B.wrank != null && B.wrank <= 20 && (B.strong || B.stable) && B.expand && (B.vr20 || 0) >= 1.5;
   const boSig = S.bo && S.bo.vr >= 2 && S.bo.body >= 3;
+  const L_ = b && b.l, lSig = L_ && L_.back && L_.mid60;
   const mk = S.mkt ? (S.mkt.ok ? "加權指數站上月線" : "加權指數在月線之下") : null;
 
   // ---- 結論
@@ -146,6 +147,9 @@ function plan() {
   else if (aSig) { cls = "v-buy"; head = "回檔低接訊號：符合進場條件";
     why = `今天回測上升中的中軌並站回，量縮、出現止跌 K。依回測規則：明天開盤買進，停損買進價 −10%，最多持有 20 個交易日。` +
       (S.mkt && !S.mkt.ok ? "<b>但今天加權指數在月線之下，回測顯示這時進場結果較差，建議等大盤站回月線。</b>" : ""); }
+  else if (lSig) { cls = "v-buy"; head = "跌破後站回下軌（多頭）：短線反彈訊號";
+    why = "昨天收在下軌之下、今天站回，中軌仍在季線之上。回測（大盤站上月線時）：明天開盤買進，停損買進價 −10%，最多持有 10 個交易日，結果比隨便買好；持有更久反而變差。" +
+      (S.mkt && !S.mkt.ok ? "<b>但今天加權指數在月線之下，回測顯示這時這個訊號沒有用，建議觀望。</b>" : ""); }
   else if (bSig || boSig) { head = "突破起漲：訊號出現，但建議等回檔";
     why = "今天帶量突破。回測中「突破起漲」整體沒有比隨便買好（假突破多），較穩的做法是等回測中軌不破再進；要追價請小量並嚴守突破 K 一半的停損。"; }
   else if (c < lo) { cls = "v-bear"; head = "跌破下軌：短線急跌，先觀望";
@@ -156,18 +160,18 @@ function plan() {
     why = "多頭中回到中軌附近，還差止跌 K／量縮等條件；條件成立的當天會出現在布林通道「回檔低接型」清單。"; }
   else { head = trendUp ? "多頭整理：等回到中軌" : "盤整：沒有明確訊號"; why = "目前不在進場位置，放進觀察清單等訊號。"; }
 
-  if (S.mkt && !S.mkt.ok && !aSig && !bear && !over && c >= lo) why += "<br><b>另外：今天加權指數在月線之下，回測顯示這時進場結果較差，建議等大盤站回月線。</b>";
+  if (S.mkt && !S.mkt.ok && !aSig && !lSig && !bear && !over && c >= lo) why += "<br><b>另外：今天加權指數在月線之下，回測顯示這時進場結果較差，建議等大盤站回月線。</b>";
   // ---- 價位
-  const entry = aSig ? c : (bear ? null : mid * 1.015), stop = entry ? entry * 0.9 : null;
+  const entry = aSig || lSig ? c : (bear ? null : mid * 1.015), stop = entry ? entry * 0.9 : null;
   let t1 = up > (entry || c) * 1.01 ? up : null; const t2 = hi250 > (t1 || entry || c) * 1.01 ? hi250 : null;
   if (!t1 && entry) t1 = entry * 1.1;
   const rr = entry && t1 ? (t1 - entry) / (entry - stop) : null;
   const card = (cl, label, val, note) => `<div class="${cl}"><span>${label}</span><b>${val}</b><small>${note}</small></div>`;
   const prices = `<div class="kp">
-    ${card("hl", aSig ? "進場價（明天開盤）" : "建議進場價（回檔低接）", entry ? (aSig ? "≈ " + fmt(c) : fmt(mid) + "～" + fmt(entry)) : "—",
-      entry ? (aSig ? "以今天收盤估，實際用明天開盤價" : `中軌～中軌 +1.5%；股價持平的話 5 天後中軌約 ${fmt(mid5)}，需同時量縮＋止跌 K`) : "空頭不建議低接")}
+    ${card("hl", aSig || lSig ? "進場價（明天開盤）" : "建議進場價（回檔低接）", entry ? (aSig || lSig ? "≈ " + fmt(c) : fmt(mid) + "～" + fmt(entry)) : "—",
+      entry ? (aSig || lSig ? "以今天收盤估，實際用明天開盤價" : `中軌～中軌 +1.5%；股價持平的話 5 天後中軌約 ${fmt(mid5)}，需同時量縮＋止跌 K`) : "空頭不建議低接")}
     ${card("st", "停損價", stop ? fmt(stop) : "—", stop ? "進場價 −10%（回測預設），盤中跌破就賣" : "")}
-    ${card("tp", "獲利出場", entry ? "持有 20 個交易日" : "—", entry ? "不設停利價：沒碰到停損就抱滿 20 個交易日，第 20 天收盤賣（回測最好的簡單規則）" : "")}
+    ${card("tp", "獲利出場", entry ? `持有 ${lSig ? 10 : 20} 個交易日` : "—", entry ? (lSig ? "不設停利價：短線反彈，最多 10 個交易日收盤賣（回測：抱更久反而變差）" : "不設停利價：沒碰到停損就抱滿 20 個交易日，第 20 天收盤賣（回測最好的簡單規則）") : "")}
     ${card("", "壓力一（布林上軌）", t1 ? fmt(t1) : "—", t1 === up ? "上檔參考，不是賣點（會隨時間移動）" : "進場價 +10%")}
     ${card("", "壓力二（近一年最高）", t2 ? fmt(t2) : "—", t2 ? "前高壓力參考" : "已在近一年高點附近")}
     ${card("", "上檔／停損比", rr ? fmt(rr, 1) + " : 1" : "—", "（壓力一 − 進場）÷（進場 − 停損）；太小代表通道窄、離上軌近")}
