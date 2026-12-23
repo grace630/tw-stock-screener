@@ -131,6 +131,7 @@ function render() {
     ${bbStatus()}
     <div class="info" id="kinfo"></div><div id="kc"></div>
     <div class="mute" style="font-size:11px;margin-top:4px" id="kpanl"></div></section>
+  ${holdSection()}
   <section><h2>三大法人買賣超 <small>單位：張</small><span style="flex:1"></span>
     <span class="seg" id="cs"><button data-k="sum">合計</button><button data-k="1">外資</button><button data-k="2">投信</button><button data-k="3">自營商</button></span></h2>
     <div class="info" id="cinfo"></div><div id="cc"></div><div class="scroll"><table id="ct"></table></div></section>
@@ -396,6 +397,27 @@ function line(el, rows, color) {
   s += `<polyline points="${rows.map((r, i) => X(i).toFixed(1) + "," + Y(r[1]).toFixed(1)).join(" ")}" fill="none" stroke="${color}" stroke-width="2"/>`;
   s += `<text x="${pl}" y="${h + 14}">${rows[0][0]}</text><text x="${w - pr}" y="${h + 14}" text-anchor="end">${rows[n - 1][0]}</text>`;
   el.innerHTML = s + "</svg>";
+}
+
+// ---------------------------------------------------------------- 籌碼分布（董監、外資、融資融券占發行張數）
+function holdSection() {
+  const h = S.hold;
+  if (!h || !h.iss) return "";
+  const mg = (S.mg || [])[(S.mg || []).length - 1];
+  const items = [["董監", h.dir, "#f79009", h.dym ? h.dym + " 月底" : ""], ["外資", h.fq, "#1570ef", h.fqd || ""],
+    ["融資", mg ? mg[1] : null, "#84cc16", mg ? mg[0] : ""], ["融券", mg ? mg[2] : null, "#f97316", mg ? mg[0] : ""]];
+  const known = items.reduce((a, x) => a + (x[1] || 0), 0);
+  items.push(["其他", Math.max(0, h.iss - known), "#b42318", "發行張數扣掉上面各項"]);
+  const pc = v => v == null ? "—" : fmt(v / h.iss * 100, 2) + "%";
+  const bar = items.filter(x => x[1] > 0).map(x =>
+    `<i style="width:${(x[1] / h.iss * 100).toFixed(3)}%;background:${x[2]}" title="${x[0]} ${pc(x[1])}"></i>`).join("");
+  return `<section><h2>籌碼分布 <small>總發行 ${fmt(h.iss, 0)} 張</small></h2>
+    <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:#eaecf0;margin:4px 0 10px">${bar}</div>
+    <div class="scroll"><table><tr><th>項目</th><th>持股張數</th><th>持股比</th><th class="hm">資料日期</th></tr>
+    ${items.map(x => `<tr><td><span style="display:inline-block;width:10px;height:10px;background:${x[2]};margin-right:6px"></span>${x[0]}</td>
+      <td>${x[1] == null ? "—" : fmt(x[1], 0)}</td><td>${pc(x[1])}</td><td class="hm mute">${x[3]}</td></tr>`).join("")}</table></div>
+    <div class="note">董監：公開資訊觀測站董監事持股餘額（每月，董事／監察人本人，不含法人代表人）；外資：證交所／櫃買中心外資持股統計（每日）；融資融券：最新餘額。
+    投信、自營商的持股交易所沒有公布（看盤軟體多半是用買賣超累計估算），這裡不列，算在「其他」。各項可能重疊（例如外資身分的董事），只是概略比例。</div></section>`;
 }
 
 function drawMargin() {
