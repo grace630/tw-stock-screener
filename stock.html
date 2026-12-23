@@ -150,6 +150,7 @@ function render() {
 }
 
 // ---------------------------------------------------------------- 操作建議（依布林通道規則與回測結果自動計算）
+// 同一套規則也在 apps-script/LineApproval.gs 的 planOf()（LINE 查股票卡片），改這裡要一起改
 function plan() {
   const k = S.k || [], t = k.length - 1;
   if (k.length < 81) return `<section><h2>操作建議</h2><div class="mute" style="font-size:13px">日 K 不足 81 天，無法計算。</div></section>`;
