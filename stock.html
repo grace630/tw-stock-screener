@@ -92,6 +92,7 @@ const sgn = (v, d = 2, u = "") => v == null ? "—" : (v > 0 ? "+" : "") + fmt(v
 const cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
 const code = (new URLSearchParams(location.search).get("code") || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
 const KEY = "tw-dashboard-watchlist";
+const LIVE = "https://script.google.com/macros/s/AKfycbzfb-aGXsLQbAjSyD2hTZYf-OZkzPR8X2qXEx6HQG2U2ohlYOzTQrhnBYhfOMW4YVuj/exec".startsWith("https://script.google.com/") ? "https://script.google.com/macros/s/AKfycbzfb-aGXsLQbAjSyD2hTZYf-OZkzPR8X2qXEx6HQG2U2ohlYOzTQrhnBYhfOMW4YVuj/exec" : "";   // 建站時換成 Apps Script 網址（GitHub variable LIVE_URL）
 let S, HIST = null, LOADING = false, OFF = 0, RANGE = innerWidth < 640 ? 60 : 120, CHIP = "sum", BOLL = localStorage.getItem("tw-boll") !== "0";
 
 if (!code) $("main").innerHTML = '<section class="empty">網址缺少股票代號，例如 stock.html?code=2330</section>';
@@ -123,6 +124,9 @@ function render() {
   </div>
   ${S.bo && S.bo.brk && S.bo.vr >= 2 && S.bo.body >= 3 ? `<div style="margin-top:10px"><span class="tag">🚀 今天帶量長紅突破：量比 ${fmt(S.bo.vr, 1)}×、實體 ${fmt(S.bo.body, 1)}%、突破前 40 日高 ${fmt(S.bo.hi40)}</span></div>` : ""}
   </section>
+  ${LIVE ? `<section><h2>即時走勢 <small id="lvt">載入中…</small><span style="flex:1"></span><button class="btn" id="lvr" style="font-size:12px;padding:3px 8px">重新整理</button></h2>
+    <div class="info" id="lvi"></div><div id="lvc"></div>
+    <div class="note">Yahoo 財經 1 分鐘資料，約延遲 20 分鐘；盤中每分鐘自動更新。紅線是昨收。只供參考。</div></section>` : ""}
   ${plan()}
   <section><h2>K 線 <small>日 K・未還原權息</small><span style="flex:1"></span>
     <span class="seg" id="rng"><button data-n="60">3 個月</button><button data-n="120">6 個月</button><button data-n="240">1 年</button><button data-n="480">2 年</button><button data-n="720">3 年</button><button data-n="1200">5 年</button></span></h2>
@@ -148,6 +152,42 @@ function render() {
     set: (r, off) => { RANGE = r; OFF = off; }, draw: drawK, tap: x => KG.at(x), hover: x => KG.at(x), leave: () => KG.hide()});
   document.querySelectorAll("#cs button").forEach(b => { b.classList.toggle("on", b.dataset.k === CHIP); b.onclick = () => { CHIP = b.dataset.k; render(); }; });
   drawK(); drawChips(); drawMargin();
+  if (LIVE) { $("lvr").onclick = loadLive; loadLive(); }
+}
+
+// ---------------------------------------------------------------- 即時走勢（經由 Apps Script 中繼抓 Yahoo 1 分鐘線）
+let LV = null, lvTimer = null;
+function loadLive() {
+  fetch(LIVE + "?live=" + encodeURIComponent(S.code) + "&m=" + (S.market === "tpex" ? "tpex" : "twse"))
+    .then(r => r.json()).then(d => { if (d.error) throw 0; LV = d; drawLive(); })
+    .catch(() => { $("lvt").textContent = "暫時抓不到"; if (!LV) $("lvc").innerHTML = '<div class="empty">即時資料暫時抓不到，稍後再試</div>'; });
+  clearTimeout(lvTimer);
+  const t = new Date(Date.now() + (new Date().getTimezoneOffset() + 480) * 60000), hm = t.getHours() * 60 + t.getMinutes();
+  if (t.getDay() >= 1 && t.getDay() <= 5 && hm >= 535 && hm <= 835) lvTimer = setTimeout(loadLive, 60000);   // 08:55～13:55 每分鐘
+}
+function drawLive() {
+  const d = LV, el = $("lvc");
+  if (!d || !d.c.length) { el.innerHTML = '<div class="empty">今天還沒有成交資料</div>'; $("lvt").textContent = ""; return; }
+  const last = d.c[d.c.length - 1], p = d.p || d.c[0], ch = last - p, n = 271;
+  const at = d.at ? new Date(d.at * 1000).toLocaleTimeString("zh-TW", {timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false}) : "";
+  $("lvt").textContent = at ? "最後成交 " + at : "";
+  const hi = Math.max(p, ...d.c), lo = Math.min(p, ...d.c), pad = Math.max((hi - lo) * .08, p * .002);
+  const w = W(el), h = 200, vh = 50, pl = 6, pr = 58, Y0 = hi + pad, Y1 = lo - pad;
+  const X = m => pl + (w - pl - pr) * m / (n - 1), Y = v => 6 + (Y0 - v) / (Y0 - Y1) * (h - 12);
+  const vmax = Math.max(1, ...d.v), col = ch > 0 ? "#d92d20" : ch < 0 ? "#079455" : "#475467";
+  let s = `<svg width="${w}" height="${h + vh + 22}" style="display:block">`;
+  [Y0, p, Y1].forEach(v => s += `<text x="${w - pr + 4}" y="${Y(v) + 4}" fill="${v === p ? "#d92d20" : "#667085"}">${fmt(v)}</text>`);
+  s += `<line x1="${pl}" x2="${w - pr}" y1="${Y(p)}" y2="${Y(p)}" stroke="#f04438" stroke-dasharray="4 3"/>`;
+  const pts = d.t.map((m, i) => X(m).toFixed(1) + "," + Y(d.c[i]).toFixed(1)).join(" ");
+  s += `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.6"/>`;
+  const bw = Math.max(1, (w - pl - pr) / n * .8);
+  d.t.forEach((m, i) => { const hh = d.v[i] / vmax * vh; s += `<rect x="${X(m) - bw / 2}" y="${h + 10 + vh - hh}" width="${bw}" height="${hh}" fill="#98a2b3"/>`; });
+  [["09:00", 0], ["10:00", 60], ["11:00", 120], ["12:00", 180], ["13:30", 270]].forEach(([l, m]) =>
+    s += `<text x="${X(m)}" y="${h + vh + 22}" text-anchor="${m === 0 ? "start" : m === 270 ? "end" : "middle"}">${l}</text>`);
+  el.innerHTML = s + "</svg>";
+  const vol = d.v.reduce((a, b) => a + b, 0);
+  $("lvi").innerHTML = `<b class="${cls(ch)}" style="font-size:18px">${fmt(last)}</b>　<span class="${cls(ch)}">${sgn(ch)}（${sgn(ch / p * 100, 2, "%")}）</span>
+    　<span class="mute">昨收 ${fmt(p)}・高 ${fmt(Math.max(...d.c))}・低 ${fmt(Math.min(...d.c))}・量約 ${fmt(vol, 0)} 張</span>`;
 }
 
 // ---------------------------------------------------------------- 操作建議（依布林通道規則與回測結果自動計算）
@@ -430,7 +470,7 @@ function drawMargin() {
       return `<tr><td>${r[0]}</td><td>${fmt(r[1], 0)}</td><td class="${cls(d1)}">${sgn(d1, 0)}</td><td>${fmt(r[2], 0)}</td><td class="${cls(d2)}">${sgn(d2, 0)}</td>
         <td class="hm">${r[1] ? fmt(r[2] / r[1] * 100, 1) + "%" : "—"}</td></tr>`; }).join("") : "";
 }
-let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => S && (drawK(), drawChips(), drawMargin()), 150); });
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => S && (drawK(), drawChips(), drawMargin(), LV && drawLive()), 150); });
 
 // ---------------------------------------------------------------- 表格排序（點欄位名稱：先由大到小，再點一次反過來）
 (function () {
