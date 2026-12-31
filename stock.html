@@ -28,6 +28,7 @@ svg text{font-size:11px;fill:#667085}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 th{color:#475467;font-weight:500}th:first-child,td:first-child{text-align:left}.scroll{overflow-x:auto}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sharebtn{display:inline-flex;align-items:center;gap:5px;border:1px solid transparent;background:#f2f4f7;color:#344054;border-radius:8px;padding:6px 12px;font:inherit;font-size:14px;line-height:1.5;cursor:pointer}.sharebtn:hover{background:#eaecf0}.sharebtn svg{width:15px;height:15px}
 .btn{border:1px solid #d0d5dd;background:#fff;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer}.btn.on{background:#ecfdf3;border-color:#abefc6;color:#067647}
 .note{font-size:12px;color:var(--mute);margin-top:8px;line-height:1.6}.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:#fef3f2;color:var(--up)}
 .empty{padding:30px;text-align:center;color:var(--mute)}
@@ -93,7 +94,7 @@ const cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
 const code = (new URLSearchParams(location.search).get("code") || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
 const KEY = "tw-dashboard-watchlist";
 const LIVE = "https://script.google.com/macros/s/AKfycbzfb-aGXsLQbAjSyD2hTZYf-OZkzPR8X2qXEx6HQG2U2ohlYOzTQrhnBYhfOMW4YVuj/exec".startsWith("https://script.google.com/") ? "https://script.google.com/macros/s/AKfycbzfb-aGXsLQbAjSyD2hTZYf-OZkzPR8X2qXEx6HQG2U2ohlYOzTQrhnBYhfOMW4YVuj/exec" : "";   // 建站時換成 Apps Script 網址（GitHub variable LIVE_URL）
-let S, HIST = null, LOADING = false, OFF = 0, RANGE = innerWidth < 640 ? 60 : 120, CHIP = "sum", BOLL = localStorage.getItem("tw-boll") !== "0";
+let PLAN = null, S, HIST = null, LOADING = false, OFF = 0, RANGE = innerWidth < 640 ? 60 : 120, CHIP = "sum", BOLL = localStorage.getItem("tw-boll") !== "0";
 
 if (!code) $("main").innerHTML = '<section class="empty">網址缺少股票代號，例如 stock.html?code=2330</section>';
 else fetch("s/" + code + ".json", {cache: "no-cache"}).then(r => { if (!r.ok) throw 0; return r.json(); })
@@ -113,7 +114,8 @@ function render() {
   <section><div class="top"><div><div class="nm">${esc(S.code)} ${esc(S.name)}</div>
     <div class="mute" style="font-size:13px">${esc(S.industry || "")}・${S.market === "twse" ? "上市" : "上櫃"}${last ? "・" + last[0] : ""}</div></div>
     <div class="px ${cls(S.change)}">${fmt(S.close)}</div><div class="${cls(S.change)}" style="font-size:16px;padding-bottom:4px">${sgn(S.change)}（${sgn(S.pct, 2, "%")}）</div>
-    <span style="flex:1"></span><button class="btn ${inWL ? "on" : ""}" id="wlb">${inWL ? "✓ 已在觀察清單" : "＋ 加入觀察清單"}</button></div>
+    <span style="flex:1"></span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="sharebtn" id="shb" title="分享圖片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>分享</button>
+    <button class="btn ${inWL ? "on" : ""}" id="wlb">${inWL ? "✓ 已在觀察清單" : "＋ 加入觀察清單"}</button></span></div>
   <div class="kp">
     <div><span>成交量</span><b>${fmt(S.lots, 0)} 張</b></div>
     ${last ? `<div><span>開／高／低</span><b style="font-size:13px;white-space:nowrap">${fmt(last[1], last[1] >= 100 ? 1 : 2)}／${fmt(last[2], last[2] >= 100 ? 1 : 2)}／${fmt(last[3], last[3] >= 100 ? 1 : 2)}</b></div>` : ""}
@@ -145,6 +147,7 @@ function render() {
     籌碼資料從開始收集的日期起逐日累積，最多保留 60 個交易日。只供參考，不是買賣建議。</div></section>`;
   $("wlb").onclick = () => { let w = wl(); if (w.includes(S.code)) w = w.filter(c => c !== S.code); else w.push(S.code);
     localStorage.setItem(KEY, JSON.stringify(w)); render(); };
+  $("shb").onclick = shareStock;
   $("boll").onchange = e => { BOLL = e.target.checked; localStorage.setItem("tw-boll", BOLL ? "1" : "0"); drawK(); };
   document.querySelectorAll("#rng button").forEach(b => { b.onclick = () => { RANGE = +b.dataset.n; OFF = 0; drawK(); }; });
   zoomPan($("kc"), {n: () => allK().length, maxR: () => HIST !== null && !LOADING ? Math.max(20, allK().length) : 1200,
@@ -153,6 +156,57 @@ function render() {
   document.querySelectorAll("#cs button").forEach(b => { b.classList.toggle("on", b.dataset.k === CHIP); b.onclick = () => { CHIP = b.dataset.k; render(); }; });
   drawK(); drawChips(); drawMargin();
   if (LIVE) { $("lvr").onclick = loadLive; loadLive(); }
+}
+
+// ---------------------------------------------------------------- 分享圖片：價格、操作建議重點、目前畫面上的 K 線
+function shareStock() {
+  const ksvg = $("kc").querySelector("svg"), w = ksvg ? +ksvg.getAttribute("width") : Math.max(320, $("main").clientWidth - 32);
+  const FF = '-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+  const ctx = document.createElement("canvas").getContext("2d"), tw = (t, f) => { ctx.font = f + " " + FF; return ctx.measureText(t).width; };
+  const T = (x, y, t, st, a = "") => `<text x="${x}" y="${y}" ${a} style="${st}">${esc(t)}</text>`;
+  const col = S.change > 0 ? "#d92d20" : S.change < 0 ? "#079455" : "#344054";
+  const last = (S.k || []).slice(-1)[0];
+  let y = 0, b = "";
+  b += T(14, 30, S.code + " " + S.name, "font-size:20px;font-weight:700;fill:#101828");
+  b += T(14, 50, `${S.industry || ""}・${S.market === "twse" ? "上市" : "上櫃"}${last ? "・" + last[0] + " 收盤" : ""}・成交量 ${fmt(S.lots, 0)} 張`, "font-size:12px;fill:#667085");
+  const px = fmt(S.close), pw = tw(px, "700 30px");
+  b += T(14, 88, px, `font-size:30px;font-weight:700;fill:${col}`) + T(22 + pw, 88, `${sgn(S.change)}（${sgn(S.pct, 2, "%")}）`, `font-size:15px;fill:${col}`);
+  y = 102;
+  if (PLAN) {
+    const V = {"v-warn": ["#fffaeb", "#fedf89", "#93370d"], "v-buy": ["#eff8ff", "#b2ddff", "#175cd3"], "v-bear": ["#ecfdf3", "#abefc6", "#067647"]}[PLAN.cls] || ["#f9fafb", "#eaecf0", "#344054"];
+    b += `<rect x="12" y="${y}" width="${w - 24}" height="34" rx="8" fill="${V[0]}" stroke="${V[1]}"/>` + T(22, y + 22, "操作建議：" + PLAN.head, `font-size:14px;font-weight:700;fill:${V[2]}`);
+    y += 44;
+    const cells = [["建議進場價", PLAN.entry, "#eff8ff"], ["停損價", PLAN.stop, "#ecfdf3"], ["壓力一（布林上軌）", PLAN.t1, "#f9fafb"], ["壓力二（一年最高）", PLAN.t2, "#f9fafb"]];
+    const per = w < 520 ? 2 : 4, cw = (w - 24 - (per - 1) * 8) / per;
+    cells.forEach(([l, v, bg], i) => { const cx = 12 + (i % per) * (cw + 8), cy = y + Math.floor(i / per) * 54;
+      b += `<rect x="${cx}" y="${cy}" width="${cw}" height="46" rx="8" fill="${bg}"/>` + T(cx + 10, cy + 17, l, "font-size:11px;fill:#667085") + T(cx + 10, cy + 37, v, "font-size:15px;font-weight:700;fill:#101828"); });
+    y += Math.ceil(cells.length / per) * 54 + 4;
+  }
+  if (ksvg) {
+    let lx = 14;
+    [["#f79009", "MA5"], ["#7a5af8", "MA20"], ["#1570ef", "MA60"], ["#98a2b3", "MA240"]].concat(BOLL ? [["#2e90fa", "布林通道"]] : []).forEach(([c, t]) => {
+      b += `<rect x="${lx}" y="${y + 9}" width="10" height="3" fill="${c}"/>` + T(lx + 14, y + 14, t, "font-size:11px;fill:#667085"); lx += 22 + tw(t, "400 11px"); });
+    if (lx + tw("日 K・未還原權息", "400 11px") < w - 20) b += T(w - 14, y + 14, "日 K・未還原權息", "font-size:11px;fill:#98a2b3", 'text-anchor="end"');
+    y += 22;
+    b += `<g transform="translate(0,${y})">${ksvg.innerHTML}</g>`;
+    y += +ksvg.getAttribute("height");
+  }
+  b += T(14, y + 20, "依固定規則自動計算，只供參考，不是投資建議", "font-size:11px;fill:#98a2b3");
+  b += T(14, y + 36, "SYLee的台股儀表板・grace630.github.io/tw-stock-screener", "font-size:11px;fill:#98a2b3");
+  const H = y + 48;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${H}"><style>text{font-family:${FF};font-size:11px;fill:#667085}</style><rect width="100%" height="100%" fill="#fff"/>${b}</svg>`;
+  const img = new Image(), url = URL.createObjectURL(new Blob([svg], {type: "image/svg+xml;charset=utf-8"}));
+  img.onload = () => {
+    const k = 2, cv = document.createElement("canvas"); cv.width = w * k; cv.height = H * k;
+    const g = cv.getContext("2d"); g.scale(k, k); g.drawImage(img, 0, 0); URL.revokeObjectURL(url);
+    cv.toBlob(bl => {
+      const f = new File([bl], `${S.code}-${last ? last[0] : "stock"}.png`, {type: "image/png"});
+      if (navigator.canShare && navigator.canShare({files: [f]})) navigator.share({files: [f], title: S.code + " " + S.name}).catch(() => {});
+      else { const a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
+    }, "image/png");
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); alert("產生圖片失敗"); };
+  img.src = url;
 }
 
 // ---------------------------------------------------------------- 即時走勢（經由 Apps Script 中繼抓 Yahoo 1 分鐘線）
@@ -194,6 +248,7 @@ function drawLive() {
 // 同一套規則也在 apps-script/LineApproval.gs 的 planOf()（LINE 查股票卡片），改這裡要一起改
 function plan() {
   const k = S.k || [], t = k.length - 1;
+  PLAN = null;
   if (k.length < 81) return `<section><h2>操作建議</h2><div class="mute" style="font-size:13px">日 K 不足 81 天，無法計算。</div></section>`;
   const O = k.map(b => b[1]), H = k.map(b => b[2]), L = k.map(b => b[3]), C = k.map(b => b[4]), V = k.map(b => b[5]);
   const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
@@ -263,6 +318,8 @@ function plan() {
   分批停利的勝率比較高（52% 對 36%），但賺的筆數平均只賺 8%，不分批的平均賺 20%。這個策略靠少數大漲股賺錢，太早賣掉就沒了。
   代價是過程中常常「漲上去又跌回來」，大約一半的交易會被停損或到期小賠，要能接受。進場前一定要先決定停損，並嚴格執行。</div>`;
 
+  PLAN = {cls, head, entry: entry ? (aSig || lSig ? "≈ " + fmt(c) : fmt(mid) + "～" + fmt(entry)) : "—", stop: stop ? fmt(stop) : "—",
+    t1: t1 ? fmt(t1) : "—", t2: t2 ? fmt(t2) : "—", date: k[t][0]};
   // ---- 支撐壓力
   const lv = [["布林上軌", up], ["近一年最高", hi250], ["5 日線", m5], ["近 5 日最低收盤", low5], ["布林中軌（月線）", mid], ["季線", m60], ["布林下軌", lo]];
   if (gap) lv.push([`未回補缺口上緣（${gap.d.slice(5)}）`, gap.hi], [`未回補缺口下緣`, gap.lo]);
