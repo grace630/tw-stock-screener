@@ -1,6 +1,6 @@
 {
  "name": "SYLee的台股儀表板",
- "short_name": "台股儀表板",
+ "short_name": "SYLee的台股儀表板",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
